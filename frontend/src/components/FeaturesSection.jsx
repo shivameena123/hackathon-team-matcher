@@ -1,72 +1,29 @@
 function FeaturesSection() {
   const features = [
-    {
-      id: 1,
-      title: "Hackathon Explorer",
-      description:
-        "Explore events by theme, date and mode, with official registration links.",
-    },
-    {
-      id: 2,
-      title: "Project Showcase",
-      description:
-        "Share your previous projects, skills and GitHub or demo links.",
-    },
-    {
-      id: 3,
-      title: "AI Requirement Analyzer",
-      description:
-        "Get suggested skills and roles from your project idea, then review them.",
-    },
-    {
-      id: 4,
-      title: "Skill-Based Matching",
-      description:
-        "Find teammates who contribute the skills missing from your team.",
-    },
-    {
-      id: 5,
-      title: "Team Invitations",
-      description:
-        "Review profiles, send invitations and form a team after acceptance.",
-    },
-    {
-      id: 6,
-      title: "Team Task Board",
-      description:
-        "Assign tasks, set deadlines and track your team's progress.",
-    },
+    { id: 1, icon: "♙", title: "Student profiles", description: "Show your skills, preferred roles and previous projects with GitHub or demo links." },
+    { id: 2, icon: "▣", title: "Hackathon explorer", description: "Filter events by date, mode and theme, and see deadlines, team size and the official registration link." },
+    { id: 3, icon: "✣", title: "AI Requirement Analyzer", description: "Paste a project description and get skill suggestions you can edit before saving. Manual entry always works." },
+    { id: 4, icon: "♧", title: "Skill-based matching", description: "Candidates are ranked by the skills your team is missing, with a short reason for each one." },
+    { id: 5, icon: "✉", title: "Invitations and teams", description: "Preview a candidate's contribution, send an invite and form the team once they accept." },
+    { id: 6, icon: "☑", title: "Shared task board", description: "Assign work, set deadlines and track tasks across To Do, In Progress and Done." },
   ];
 
   return (
-    <section
-      id="features"
-      className="bg-white py-5"
-      aria-labelledby="features-title"
-    >
+    <section id="features" className="features-section" aria-labelledby="features-title">
       <div className="container">
-        <div className="text-center mb-4">
-          <h2 id="features-title" className="fw-bold">
-            Everything your team needs
-          </h2>
-
-          <p className="text-secondary">
-            Discover an event, find your team and organise your work.
-          </p>
+        <div className="section-heading">
+          <p className="section-kicker">Project scope</p>
+          <h2 id="features-title" className="section-title">Everything a hackathon team needs</h2>
+          <p className="section-lede">Discovery, matching and teamwork in one simple application.</p>
         </div>
-
-        <div className="row g-4">
+        <div className="row g-3">
           {features.map((feature) => (
-            <div className="col-md-6 col-lg-4" key={feature.id}>
-              <article className="card h-100">
+            <div className="col-md-6" key={feature.id}>
+              <article className="card h-100 feature-card">
                 <div className="card-body p-4">
-                  <h3 className="h5 text-primary">
-                    {feature.title}
-                  </h3>
-
-                  <p className="text-secondary mb-0">
-                    {feature.description}
-                  </p>
+                  <div className="feature-icon" aria-hidden="true">{feature.icon}</div>
+                  <h3>{feature.title}</h3>
+                  <p className="mb-0">{feature.description}</p>
                 </div>
               </article>
             </div>

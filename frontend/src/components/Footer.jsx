@@ -1,35 +1,15 @@
 function Footer() {
   return (
-    <footer className="bg-white border-top py-4">
-      <div className="container d-flex flex-wrap justify-content-between gap-3">
-        <div>
-          <p className="fw-bold mb-1">
-            Hackathon Team Matcher
-          </p>
-
-          <p className="text-secondary small mb-0">
-            Find teammates. Build together.
-          </p>
+    <footer className="site-footer">
+      <div className="container footer-inner">
+        <div className="footer-project">
+          <strong>Hackathon Team Matcher</strong>
+          <span>Minor Project, CSE VII Semester, MBM University Jodhpur</span>
         </div>
-
-        <nav
-          className="d-flex align-items-center gap-3"
-          aria-label="Footer navigation"
-        >
-          <a
-            href="#how-it-works"
-            className="text-secondary text-decoration-none"
-          >
-            How It Works
-          </a>
-
-          <a
-            href="#features"
-            className="text-secondary text-decoration-none"
-          >
-            Features
-          </a>
-        </nav>
+        <div className="footer-students">
+          <span>Shiva Meena (24UCSE4038)</span>
+          <span>Sachin Kumar Golia (24UCSE4035)</span>
+        </div>
       </div>
     </footer>
   );

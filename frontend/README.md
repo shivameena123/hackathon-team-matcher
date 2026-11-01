@@ -1,16 +1,25 @@
-# React + Vite
+# Hackathon Team Matcher
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React/Vite homepage for the Hackathon Team Matcher and Collaboration Platform student project.
 
-Currently, two official plugins are available:
+## Week 1 scope
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Week 1 covers requirements, a background survey, frontend setup and a public homepage. The homepage introduces the project workflow and summarizes features planned for later weeks. It does not provide sign-in, team creation, matching or workspace functionality.
 
-## React Compiler
+Requirements, assumptions, scope and platform references are recorded in [`../docs/week-1-requirements-and-survey.md`](../docs/week-1-requirements-and-survey.md).
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Run locally
 
-## Expanding the ESLint configuration
+From this `frontend` directory:
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+```sh
+npm install
+npm run dev
+```
+
+## Scripts
+
+- `npm run dev` starts the development server.
+- `npm run build` creates a production build in `dist`.
+- `npm run lint` checks the frontend source.
+- `npm run preview` serves the production build locally.

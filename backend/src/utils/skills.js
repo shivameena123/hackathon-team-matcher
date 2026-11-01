@@ -20,3 +20,18 @@ export function normalizeSkills(skills) {
   if (!Array.isArray(skills)) return [];
   return [...new Set(skills.map(normalizeSkill).filter(Boolean))];
 }
+
+// Keep a student's first display label while using normalized names to merge aliases.
+export function cleanSkillLabels(skills) {
+  if (!Array.isArray(skills)) return [];
+  const normalizedNames = new Set(normalizeSkills(skills));
+  const labels = [];
+  for (const skill of skills) {
+    const label = typeof skill === "string" ? skill.trim().replace(/\s+/g, " ") : "";
+    const normalized = normalizeSkill(label);
+    if (!label || !normalizedNames.has(normalized)) continue;
+    normalizedNames.delete(normalized);
+    labels.push(label);
+  }
+  return labels;
+}

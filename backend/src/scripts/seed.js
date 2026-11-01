@@ -31,7 +31,7 @@ const demoStudents = Array.from({ length: 12 }, (_, index) => ({
   skills: skillSets[index],
   interests: index % 2 === 0 ? ["Climate tech", "Education"] : ["Open source", "Health tech"],
   preferredRoles: index % 3 === 0 ? ["Frontend developer"] : ["Developer", "Hackathon teammate"],
-  availability: [],
+  availability: "available",
   projects: [],
   role: "student",
   isDemo: true,

@@ -1,45 +1,19 @@
-function Navbar() {
+function Navbar({ user, logout, navigate }) {
   return (
-    <header className="site-navbar border-bottom ">
-      <nav className="container py-3" aria-label="Main navigation">
-        <div className="d-flex flex-wrap align-items-center justify-content-between gap-3">
-          <a className="site-brand fs-5" href="/">
-            {"</>"} Hackathon Team Matcher
-          </a>
-
-          <div className="d-flex flex-wrap align-items-center gap-3">
-            <a className="site-link" href="#how-it-works">
-              How It Works
-            </a>
-
-            <a className="site-link" href="#features">
-              Features
-            </a>
-
-            <button
-              type="button"
-              className="btn btn-outline-secondary"
-              disabled
-            >
-              Explore Hackathons
-            </button>
-
-            <button
-              type="button"
-              className="btn btn-outline-primary"
-              disabled
-            >
-              Login
-            </button>
-
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled
-            >
-              Sign Up
-            </button>
-          </div>
+    <header className="site-navbar">
+      <nav className="container navbar-inner" aria-label="Main navigation">
+        <div className="site-brand">
+          <span className="brand-mark" aria-hidden="true">✣</span>
+          <span>Hackathon Team Matcher</span>
+        </div>
+        <div className="product-nav-links">
+          <a className="nav-item active" href="#top">Home</a>
+          <a className="nav-item" href="#features">Hackathons</a>
+          <a className="nav-item" href="#how-it-works">How it works</a>
+          <a className="nav-item" href="#features">Features</a>
+        </div>
+        <div className="account-actions">
+          {user ? <><span className="nav-user-name">{user.fullName}</span><button className="sign-in-button" type="button" onClick={() => navigate("/profile")}>My Profile</button>{user.role === "admin" && <button className="sign-in-button" type="button" onClick={() => navigate("/admin")}>Admin</button>}<button className="btn btn-primary signup-button" type="button" onClick={logout}>Log out</button></> : <><button className="sign-in-button" type="button" onClick={() => navigate("/login")}>Login</button><button className="btn btn-primary signup-button" type="button" onClick={() => navigate("/signup")}>Sign Up</button></>}
         </div>
       </nav>
     </header>

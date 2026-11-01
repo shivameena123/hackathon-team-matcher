@@ -2,22 +2,20 @@ import mongoose from "mongoose";
 
 const { Schema } = mongoose;
 
-const availabilitySchema = new Schema(
-  {
-    startDate: { type: Date, required: true },
-    endDate: { type: Date, required: true },
-    note: { type: String, trim: true, maxlength: 200 },
-  },
-  { _id: false },
-);
-
 const projectSchema = new Schema(
   {
     title: { type: String, required: true, trim: true, maxlength: 100 },
-    description: { type: String, trim: true, maxlength: 1000 },
-    technologies: [{ type: String, trim: true }],
-    contribution: { type: String, trim: true, maxlength: 500 },
-    url: { type: String, trim: true },
+    description: { type: String, trim: true, maxlength: 500 },
+    technologies: {
+      type: [{ type: String, trim: true }],
+      default: [],
+      validate: { validator: (items) => items.length <= 15, message: "A project can have at most 15 technologies." },
+    },
+    // API label `myContribution` maps to this existing field.
+    contribution: { type: String, trim: true, maxlength: 300 },
+    // API label `githubLink` maps to this existing generic project URL.
+    url: { type: String, trim: true, maxlength: 2048 },
+    demoLink: { type: String, trim: true, maxlength: 2048 },
   },
   { _id: false },
 );
@@ -38,11 +36,25 @@ const studentSchema = new Schema(
     isDemo: { type: Boolean, default: false, index: true },
     college: { type: String, trim: true, maxlength: 120 },
     year: { type: Number, min: 1, max: 8 },
-    skills: [{ type: String, trim: true }],
-    interests: [{ type: String, trim: true }],
+    branch: { type: String, trim: true, maxlength: 120 },
+    bio: { type: String, trim: true, maxlength: 300 },
+    skills: {
+      type: [{ type: String, trim: true }],
+      default: [],
+      validate: { validator: (items) => items.length <= 30, message: "A profile can have at most 30 skills." },
+    },
+    interests: {
+      type: [{ type: String, trim: true }],
+      default: [],
+      validate: { validator: (items) => items.length <= 20, message: "A profile can have at most 20 interests." },
+    },
     preferredRoles: [{ type: String, trim: true }],
-    availability: { type: [availabilitySchema], default: [] },
-    projects: { type: [projectSchema], default: [] },
+    availability: { type: String, enum: ["available", "busy"], default: "available" },
+    projects: {
+      type: [projectSchema],
+      default: [],
+      validate: { validator: (items) => items.length <= 10, message: "A profile can have at most 10 projects." },
+    },
   },
   { timestamps: true },
 );
