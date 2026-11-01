@@ -14,11 +14,20 @@ function isHttpUrl(value) {
 
 const hackathonSchema = new Schema(
   {
-    name: { type: String, required: true, trim: true, maxlength: 160 },
+    // API label `title` maps to the existing Hackathon `name` field.
+    name: { type: String, required: true, trim: true, maxlength: 120 },
     organizer: { type: String, trim: true, maxlength: 120 },
-    description: { type: String, trim: true, maxlength: 3000 },
-    themes: [{ type: String, trim: true }],
-    requiredSkills: [{ type: String, trim: true }],
+    description: { type: String, trim: true, maxlength: 2000 },
+    themes: {
+      type: [{ type: String, trim: true }],
+      default: [],
+      validate: { validator: (items) => items.length <= 10, message: "A hackathon can have at most 10 themes." },
+    },
+    requiredSkills: {
+      type: [{ type: String, trim: true }],
+      default: [],
+      validate: { validator: (items) => items.length <= 20, message: "A hackathon can have at most 20 required skills." },
+    },
     mode: { type: String, enum: ["online", "in-person", "hybrid"] },
     location: { type: String, trim: true, maxlength: 160 },
     startDate: { type: Date, required: true },
@@ -34,7 +43,7 @@ const hackathonSchema = new Schema(
     createdBy: { type: Schema.Types.ObjectId, ref: "Student" },
     reviewedBy: { type: Schema.Types.ObjectId, ref: "Student" },
     reviewedAt: { type: Date },
-    rejectionReason: { type: String, trim: true, maxlength: 1000 },
+    rejectionReason: { type: String, trim: true, maxlength: 300 },
     source: { type: String, enum: ["manual", "email"], default: "manual" },
     originalEmailText: { type: String, select: false },
     isDemo: { type: Boolean, default: false, index: true },

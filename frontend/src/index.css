@@ -150,6 +150,7 @@ button:focus-visible { outline: 3px solid #6f4fe8; outline-offset: 3px; }
   .navbar-inner { min-height: 47px; flex-wrap: wrap; gap: 5px 12px; padding-top: 7px; padding-bottom: 7px; }
   .site-brand { font-size: 12px; }
   .brand-mark { width: 23px; height: 23px; }
+  .account-actions { order: 2; width: 100%; max-width: 100%; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
   .product-nav-links { order: 3; width: 100%; justify-content: space-between; gap: 6px; border-top: 1px solid #ddd; padding-top: 5px; }
   .nav-item,.sign-in-button { font-size: 9px; }
   .account-actions { margin-left: auto; }
@@ -167,4 +168,9 @@ button:focus-visible { outline: 3px solid #6f4fe8; outline-offset: 3px; }
   .closing-actions { grid-column: 1; }
   .footer-inner { align-items: flex-start; flex-direction: column; }
   .footer-students { text-align: left; }
+}
+
+@media(min-width:768px) and (max-width:1050px) {
+  .navbar-inner { flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px; }
+  .product-nav-links { order: 3; width: 100%; justify-content: center; }
 }

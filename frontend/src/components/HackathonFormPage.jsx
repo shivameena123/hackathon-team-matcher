@@ -1,0 +1,128 @@
+import { useEffect, useState } from "react";
+import { apiRequest } from "../auth/api";
+import { useAuth } from "../auth/useAuth";
+import "./hackathons.css";
+
+const emptyForm = { title: "", organizerName: "", description: "", themes: [], requiredSkills: [], mode: "", location: "", startDate: "", endDate: "", registrationDeadline: "", teamSizeMin: "", teamSizeMax: "", registrationLink: "" };
+const skillAliases = { node: "node.js", nodejs: "node.js", "node.js": "node.js", reactjs: "react", react: "react", mongo: "mongodb", mongodb: "mongodb" };
+const keyFor = (value) => { const key = value.trim().toLowerCase().replace(/\s+/g, " "); return skillAliases[key] || key; };
+
+function ChipField({ label, value, onChange, error, className = "" }) {
+  const [entry, setEntry] = useState("");
+  const add = (raw = entry) => {
+    const display = raw.trim().replace(/\s+/g, " ");
+    if (display && !value.some((item) => keyFor(item) === keyFor(display))) onChange([...value, display]);
+    setEntry("");
+  };
+  return <div className={`hackathon-form-field ${className}`}>
+    <label>{label}</label>
+    <div className="hackathon-chip-entry"><input value={entry} onChange={(event) => setEntry(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); add(); } }} placeholder={`Type and press Enter`} aria-label={`Add ${label.toLowerCase()}`} /><button type="button" className="hackathon-action secondary small" onClick={() => add()} disabled={!entry.trim()}>Add</button></div>
+    <div className="event-chips">{value.map((item) => <span className={`event-chip ${label === "Themes" ? "theme-chip" : "skill-chip"}`} key={`${keyFor(item)}-${item}`}>{item}<button type="button" aria-label={`Remove ${item}`} onClick={() => onChange(value.filter((valueItem) => valueItem !== item))}>×</button></span>)}{!value.length && <span className="empty-chip-copy">No {label.toLowerCase()} added.</span>}</div>
+    {className.includes("ai-missing") && <small className="ai-check-hint">Please check</small>}
+    {error && <small className="form-field-error">{error}</small>}
+  </div>;
+}
+
+function dateInput(value) { return value ? String(value).slice(0, 10) : ""; }
+
+export default function HackathonFormPage({ navigate, editId = "" }) {
+  const { user } = useAuth();
+  const [form, setForm] = useState(emptyForm);
+  const [sourceMode, setSourceMode] = useState("manual");
+  const [emailText, setEmailText] = useState("");
+  const [extracting, setExtracting] = useState(false);
+  const [missingFields, setMissingFields] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(Boolean(editId));
+  const [errors, setErrors] = useState({});
+  const [message, setMessage] = useState("");
+  const [pageError, setPageError] = useState("");
+
+  useEffect(() => {
+    if (!editId) return;
+    let active = true;
+    apiRequest(`/api/hackathons/${encodeURIComponent(editId)}`).then(({ hackathon }) => {
+      if (!active) return;
+      setForm({ ...emptyForm, ...hackathon, startDate: dateInput(hackathon.startDate), endDate: dateInput(hackathon.endDate), registrationDeadline: dateInput(hackathon.registrationDeadline), teamSizeMin: String(hackathon.teamSizeMin), teamSizeMax: String(hackathon.teamSizeMax), mode: hackathon.mode === "in-person" ? "offline" : hackathon.mode });
+      setSourceMode(hackathon.source === "email" ? "email" : "manual");
+    }).catch((error) => { if (active) setPageError(error.message || "Could not load this submission."); }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [editId]);
+
+  const change = (key, value) => {
+    setForm((current) => ({ ...current, [key]: value }));
+    setErrors((current) => ({ ...current, [key]: "" }));
+    setMissingFields((current) => current.filter((field) => field !== key));
+    setMessage("");
+  };
+
+  async function extractDetails() {
+    setExtracting(true); setPageError(""); setErrors({}); setMissingFields([]);
+    try {
+      const { fields } = await apiRequest("/api/hackathons/extract", { method: "POST", body: JSON.stringify({ emailText }) });
+      const next = { ...emptyForm };
+      const missing = [];
+      for (const field of Object.keys(emptyForm)) {
+        const value = fields[field];
+        if (value === null || value === undefined) { missing.push(field); continue; }
+        if (field === "startDate" || field === "endDate" || field === "registrationDeadline") next[field] = dateInput(value);
+        else if (field === "teamSizeMin" || field === "teamSizeMax") next[field] = String(value);
+        else if (field === "themes" || field === "requiredSkills") next[field] = Array.isArray(value) ? value : [];
+        else next[field] = value;
+      }
+      setForm(next); setMissingFields(missing); setMessage("Please check the details before submitting.");
+    } catch (error) { setPageError(error.message || "Could not extract the details."); }
+    finally { setExtracting(false); }
+  }
+
+  async function submit(event) {
+    event.preventDefault(); setSaving(true); setErrors({}); setPageError(""); setMessage("");
+    const payload = {
+      ...form,
+      teamSizeMin: form.teamSizeMin === "" ? "" : Number(form.teamSizeMin),
+      teamSizeMax: form.teamSizeMax === "" ? "" : Number(form.teamSizeMax),
+      ...(editId ? {} : { source: sourceMode, ...(sourceMode === "email" ? { originalEmailText: emailText } : {}) }),
+    };
+    try {
+      if (editId) {
+        await apiRequest(`/api/hackathons/${encodeURIComponent(editId)}`, { method: "PUT", body: JSON.stringify(payload) });
+        navigate("/hackathons/mine", { message: "Your pending submission was updated." });
+      } else {
+        await apiRequest("/api/hackathons", { method: "POST", body: JSON.stringify(payload) });
+        navigate("/hackathons/mine", { message: user?.role === "admin" ? "Published." : "Submitted! Your hackathon will appear after admin approval." });
+      }
+    } catch (error) {
+      if (error.field) setErrors({ [error.field]: error.message });
+      else setPageError(error.message || "Could not save the hackathon.");
+    } finally { setSaving(false); }
+  }
+
+  if (loading) return <main className="hackathon-page"><p className="hackathon-state">Loading submission…</p></main>;
+  if (pageError && editId && form === emptyForm) return <main className="hackathon-page"><p className="hackathon-error" role="alert">{pageError}</p></main>;
+  return <main className="hackathon-page"><div className="hackathon-page-inner hackathon-form-page">
+    <button type="button" className="hackathon-back" onClick={() => navigate("/hackathons/mine")}>← My Submissions</button>
+    <div className="hackathon-page-title"><div><p className="hackathon-eyebrow">{editId ? "UPDATE A PENDING EVENT" : "ADD AN EVENT"}</p><h1>{editId ? "Edit Hackathon" : "Add a Hackathon"}</h1><p>Share accurate details so teams know what to expect.</p></div></div>
+    {!editId && <div className="fill-switch" role="group" aria-label="Choose how to fill the form"><button type="button" className={sourceMode === "manual" ? "selected" : ""} aria-pressed={sourceMode === "manual"} onClick={() => setSourceMode("manual")}>Fill manually</button><button type="button" className={sourceMode === "email" ? "selected" : ""} aria-pressed={sourceMode === "email"} onClick={() => setSourceMode("email")}>Fill from email</button></div>}
+    {!editId && sourceMode === "email" && <section className="email-extract-card"><label className="hackathon-form-field">Paste the hackathon email<textarea rows="6" maxLength={8000} value={emailText} onChange={(event) => setEmailText(event.target.value)} placeholder="Paste the email announcement here…" /></label><div className="email-extract-actions"><span>{emailText.length}/8000 characters</span><button className="hackathon-action primary" type="button" disabled={extracting || !emailText.trim()} onClick={extractDetails}>{extracting ? "Extracting…" : "Extract details"}</button></div></section>}
+    {message && <p className="hackathon-success" role="status">{message}</p>}{pageError && <p className="hackathon-error" role="alert">{pageError}</p>}
+    <form className="hackathon-form-card" onSubmit={submit} noValidate>
+      <div className="hackathon-form-heading"><span className="profile-step">01</span><div><h2>Hackathon details</h2><p>The form is editable. Check every field before you send it.</p></div></div>
+      <div className="hackathon-form-grid">
+        <label className={`hackathon-form-field ${missingFields.includes("title") ? "ai-missing" : ""}`}>Title<input value={form.title} onChange={(event) => change("title", event.target.value)} maxLength={121} required />{missingFields.includes("title") && <small>Please check</small>}{errors.title && <small className="form-field-error">{errors.title}</small>}</label>
+        <label className={`hackathon-form-field ${missingFields.includes("organizerName") ? "ai-missing" : ""}`}>Organizer name <span>(optional)</span><input value={form.organizerName} onChange={(event) => change("organizerName", event.target.value)} maxLength={121} />{missingFields.includes("organizerName") && <small>Please check</small>}{errors.organizerName && <small className="form-field-error">{errors.organizerName}</small>}</label>
+        <label className={`hackathon-form-field field-span ${missingFields.includes("description") ? "ai-missing" : ""}`}>Description<textarea rows="4" value={form.description} onChange={(event) => change("description", event.target.value)} maxLength={2001} />{missingFields.includes("description") && <small>Please check</small>}{errors.description && <small className="form-field-error">{errors.description}</small>}</label>
+        <ChipField label="Themes" value={form.themes} onChange={(value) => change("themes", value)} error={errors.themes} className={missingFields.includes("themes") ? "ai-missing" : ""} />
+        <ChipField label="Required skills" value={form.requiredSkills} onChange={(value) => change("requiredSkills", value)} error={errors.requiredSkills} className={missingFields.includes("requiredSkills") ? "ai-missing" : ""} />
+        <label className={`hackathon-form-field ${missingFields.includes("mode") ? "ai-missing" : ""}`}>Mode<select value={form.mode} onChange={(event) => change("mode", event.target.value)} required><option value="">Choose mode</option><option value="online">Online</option><option value="offline">Offline</option><option value="hybrid">Hybrid</option></select>{missingFields.includes("mode") && <small>Please check</small>}{errors.mode && <small className="form-field-error">{errors.mode}</small>}</label>
+        <label className={`hackathon-form-field ${missingFields.includes("location") ? "ai-missing" : ""}`}>Location {form.mode === "online" && <span>(not needed for online events)</span>}<input value={form.location} onChange={(event) => change("location", event.target.value)} maxLength={161} />{missingFields.includes("location") && <small>Please check</small>}{errors.location && <small className="form-field-error">{errors.location}</small>}</label>
+        <label className={`hackathon-form-field ${missingFields.includes("startDate") ? "ai-missing" : ""}`}>Start date<input type="date" value={form.startDate} onChange={(event) => change("startDate", event.target.value)} required />{missingFields.includes("startDate") && <small>Please check</small>}{errors.startDate && <small className="form-field-error">{errors.startDate}</small>}</label>
+        <label className={`hackathon-form-field ${missingFields.includes("endDate") ? "ai-missing" : ""}`}>End date<input type="date" value={form.endDate} onChange={(event) => change("endDate", event.target.value)} required />{missingFields.includes("endDate") && <small>Please check</small>}{errors.endDate && <small className="form-field-error">{errors.endDate}</small>}</label>
+        <label className={`hackathon-form-field ${missingFields.includes("registrationDeadline") ? "ai-missing" : ""}`}>Registration deadline <span>(optional)</span><input type="date" value={form.registrationDeadline} onChange={(event) => change("registrationDeadline", event.target.value)} />{missingFields.includes("registrationDeadline") && <small>Please check</small>}{errors.registrationDeadline && <small className="form-field-error">{errors.registrationDeadline}</small>}</label>
+        <label className={`hackathon-form-field ${missingFields.includes("teamSizeMin") ? "ai-missing" : ""}`}>Minimum team size<input type="number" min="1" value={form.teamSizeMin} onChange={(event) => change("teamSizeMin", event.target.value)} required />{missingFields.includes("teamSizeMin") && <small>Please check</small>}{errors.teamSizeMin && <small className="form-field-error">{errors.teamSizeMin}</small>}</label>
+        <label className={`hackathon-form-field ${missingFields.includes("teamSizeMax") ? "ai-missing" : ""}`}>Maximum team size<input type="number" min="1" value={form.teamSizeMax} onChange={(event) => change("teamSizeMax", event.target.value)} required />{missingFields.includes("teamSizeMax") && <small>Please check</small>}{errors.teamSizeMax && <small className="form-field-error">{errors.teamSizeMax}</small>}</label>
+        <label className={`hackathon-form-field field-span ${missingFields.includes("registrationLink") ? "ai-missing" : ""}`}>Official registration link<input type="url" value={form.registrationLink} onChange={(event) => change("registrationLink", event.target.value)} placeholder="https://…" />{missingFields.includes("registrationLink") && <small>Please check</small>}{errors.registrationLink && <small className="form-field-error">{errors.registrationLink}</small>}</label>
+      </div>
+      <div className="hackathon-form-submit"><span>{user?.role === "admin" ? "Your event will be published immediately." : "Student submissions are reviewed by an admin before they appear."}</span><button className="hackathon-action primary" type="submit" disabled={saving}>{saving ? "Saving…" : editId ? "Save changes" : user?.role === "admin" ? "Publish Hackathon" : "Submit Hackathon"}</button></div>
+    </form>
+  </div></main>;
+}

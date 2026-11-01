@@ -30,12 +30,15 @@ function ChipInput({ label, value, onChange, suggestions, kind = "skill", maxIte
   </div>;
 }
 
-function ProjectEditor({ project, onCancel, onSave }) {
-  const [values, setValues] = useState(project || { title: "", description: "", technologies: [], myContribution: "", githubLink: "", demoLink: "" });
+function ProjectEditor({ project, onCancel, onSave, onDraftChange }) {
+  const initial = project || { title: "", description: "", technologies: [], myContribution: "", githubLink: "", demoLink: "" };
+  const [values, setValues] = useState(initial);
   const [techEntry, setTechEntry] = useState("");
   const [errors, setErrors] = useState({});
-  const set = (key, value) => { setValues((current) => ({ ...current, [key]: value })); setErrors((current) => ({ ...current, [key]: "" })); };
+  const dirty = JSON.stringify(values) !== JSON.stringify(initial) || Boolean(techEntry);
+  const set = (key, value) => { setValues((current) => ({ ...current, [key]: value })); setErrors((current) => ({ ...current, [key]: "" })); onDraftChange(true); };
   const addTech = (raw = techEntry) => { const next = addUniqueSkill(values.technologies, raw); set("technologies", next); setTechEntry(""); };
+  const cancel = () => { if (dirty && !window.confirm("Discard your unsaved project changes?")) return; onCancel(); };
   function submit(event) {
     event.preventDefault();
     const next = {};
@@ -52,14 +55,14 @@ function ProjectEditor({ project, onCancel, onSave }) {
     onSave({ ...values, title: values.title.trim(), description: values.description.trim(), myContribution: values.myContribution.trim(), githubLink: values.githubLink.trim(), demoLink: values.demoLink.trim() });
   }
   return <div className="project-modal-backdrop"><form className="project-editor profile-card" onSubmit={submit} noValidate role="dialog" aria-modal="true" aria-labelledby="project-editor-title">
-    <div className="profile-section-heading"><h3 id="project-editor-title">{project ? "Edit project" : "Add a project"}</h3><button className="icon-button" type="button" onClick={onCancel} aria-label="Close project form">×</button></div>
+    <div className="profile-section-heading"><h3 id="project-editor-title">{project ? "Edit project" : "Add a project"}</h3><button className="icon-button" type="button" onClick={cancel} aria-label="Close project form">×</button></div>
     <label className="profile-field">Project title<input value={values.title} onChange={(event) => set("title", event.target.value)} maxLength={101} aria-invalid={Boolean(errors.title)} />{errors.title && <small className="profile-error">{errors.title}</small>}</label>
     <label className="profile-field">Description<textarea rows="3" value={values.description} onChange={(event) => set("description", event.target.value)} maxLength={501} />{errors.description && <small className="profile-error">{errors.description}</small>}</label>
-    <div className="profile-field"><label htmlFor="project-technologies">Technologies</label><div className="chip-input-row"><input id="project-technologies" value={techEntry} onChange={(event) => setTechEntry(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addTech(); } }} placeholder="Type and press Enter" /><button type="button" className="profile-button secondary small" onClick={() => addTech()} disabled={!techEntry.trim()}>Add</button></div><div className="profile-chips">{values.technologies.map((item) => <span className="profile-chip skill-chip" key={item}>{item}<button type="button" aria-label={`Remove ${item}`} onClick={() => set("technologies", values.technologies.filter((current) => current !== item))}>×</button></span>)}</div>{errors.technologies && <small className="profile-error">{errors.technologies}</small>}</div>
+    <div className="profile-field"><label htmlFor="project-technologies">Technologies</label><div className="chip-input-row"><input id="project-technologies" value={techEntry} onChange={(event) => { setTechEntry(event.target.value); onDraftChange(true); }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addTech(); } }} placeholder="Type and press Enter" /><button type="button" className="profile-button secondary small" onClick={() => addTech()} disabled={!techEntry.trim()}>Add</button></div><div className="profile-chips">{values.technologies.map((item) => <span className="profile-chip skill-chip" key={item}>{item}<button type="button" aria-label={`Remove ${item}`} onClick={() => set("technologies", values.technologies.filter((current) => current !== item))}>×</button></span>)}</div>{errors.technologies && <small className="profile-error">{errors.technologies}</small>}</div>
     <label className="profile-field">My contribution<textarea rows="2" value={values.myContribution} onChange={(event) => set("myContribution", event.target.value)} maxLength={301} />{errors.myContribution && <small className="profile-error">{errors.myContribution}</small>}</label>
     <label className="profile-field">GitHub link<input type="url" value={values.githubLink} onChange={(event) => set("githubLink", event.target.value)} placeholder="https://github.com/..." aria-invalid={Boolean(errors.githubLink)} />{errors.githubLink && <small className="profile-error">{errors.githubLink}</small>}</label>
     <label className="profile-field">Demo link<input type="url" value={values.demoLink} onChange={(event) => set("demoLink", event.target.value)} placeholder="https://..." aria-invalid={Boolean(errors.demoLink)} />{errors.demoLink && <small className="profile-error">{errors.demoLink}</small>}</label>
-    <div className="profile-actions"><button className="profile-button secondary" type="button" onClick={onCancel}>Cancel</button><button className="profile-button primary" type="submit">Save project</button></div>
+    <div className="profile-actions"><button className="profile-button secondary" type="button" onClick={cancel}>Cancel</button><button className="profile-button primary" type="submit">Save project</button></div>
   </form></div>;
 }
 
@@ -77,6 +80,7 @@ export default function MyProfile({ navigate }) {
   const [fieldError, setFieldError] = useState({});
   const [success, setSuccess] = useState("");
   const [editor, setEditor] = useState(null);
+  const [editorDirty, setEditorDirty] = useState(false);
   const pageTop = useRef(null);
   const serialized = useMemo(() => JSON.stringify(profile), [profile]);
   const dirty = Boolean(savedSnapshot && serialized !== savedSnapshot);
@@ -92,11 +96,12 @@ export default function MyProfile({ navigate }) {
   }, []);
 
   useEffect(() => {
-    window.__hackmatchProfileDirty = dirty;
-    const warn = (event) => { if (dirty) { event.preventDefault(); event.returnValue = ""; } };
+    const hasUnsavedChanges = dirty || editorDirty;
+    window.__hackmatchProfileDirty = hasUnsavedChanges;
+    const warn = (event) => { if (hasUnsavedChanges) { event.preventDefault(); event.returnValue = ""; } };
     window.addEventListener("beforeunload", warn);
     return () => { window.removeEventListener("beforeunload", warn); window.__hackmatchProfileDirty = false; };
-  }, [dirty]);
+  }, [dirty, editorDirty]);
 
   const change = (key, value) => { setProfile((current) => ({ ...current, [key]: value })); setFieldError((current) => ({ ...current, [key]: "" })); setSuccess(""); };
   async function saveProfile() {
@@ -142,6 +147,6 @@ export default function MyProfile({ navigate }) {
       </section>
       <div className="profile-save-bar"><span>{dirty ? "You have unsaved changes." : "Your profile is up to date."}</span><button className="profile-button primary" type="button" onClick={saveProfile} disabled={saving || !dirty}>{saving ? "Saving…" : "Save Profile"}</button></div>
     </div>
-    {editor && <ProjectEditor project={editor.project} onCancel={() => setEditor(null)} onSave={(project) => { const projects = [...profile.projects]; if (editor.index < 0) projects.push(project); else projects[editor.index] = { ...projects[editor.index], ...project }; change("projects", projects); setEditor(null); }} />}
+    {editor && <ProjectEditor project={editor.project} onDraftChange={setEditorDirty} onCancel={() => { setEditor(null); setEditorDirty(false); }} onSave={(project) => { const projects = [...profile.projects]; if (editor.index < 0) projects.push(project); else projects[editor.index] = { ...projects[editor.index], ...project }; change("projects", projects); setEditor(null); setEditorDirty(false); }} />}
   </main>;
 }

@@ -1,0 +1,117 @@
+.hackathon-page { min-height: 100vh; padding: 0 22px 60px; background: #fffbf0; color: #111; }
+.hackathon-page-inner { width: min(100%, 1120px); margin: 0 auto; padding-top: 36px; }
+.hackathon-page-title { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 25px; }
+.hackathon-page-title h1 { margin: 3px 0 7px; font-family: Archivo,Inter,sans-serif; font-size: clamp(34px,5vw,48px); font-weight: 800; letter-spacing: -.04em; }
+.hackathon-page-title p:last-child { margin: 0; color: #444; font-size: 15px; line-height: 1.5; }
+.hackathon-eyebrow { margin: 0; color: #5b4800; font-size: 12px; font-weight: 800; letter-spacing: .13em; }
+.hackathon-action { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 6px; padding: 9px 15px; border: 2px solid #111; border-radius: 9px; box-shadow: 3px 3px 0 #111; color: #111; font: 800 14px Inter,Arial,sans-serif; text-align: center; text-decoration: none; cursor: pointer; transition: transform .12s ease,box-shadow .12s ease,background-color .12s ease; }
+.hackathon-action:hover:not(:disabled) { transform: translate(-2px,-2px); box-shadow: 5px 5px 0 #111; }
+.hackathon-action:active:not(:disabled) { transform: translate(3px,3px); box-shadow: none; }
+.hackathon-action:focus-visible,.hackathon-back:focus-visible,.fill-switch button:focus-visible,.event-chip button:focus-visible { outline: 3px solid #735800; outline-offset: 3px; }
+.hackathon-action.primary { background: #ffd60a; }
+.hackathon-action.secondary { background: #fff; }
+.hackathon-action.approve { background: #bbf7d0; color: #14532d; }
+.hackathon-action.reject { background: #fecaca; color: #7f1d1d; }
+.hackathon-action.small { min-height: 38px; padding: 6px 11px; font-size: 12px; }
+.hackathon-action:disabled { cursor: not-allowed; opacity: .55; }
+.hackathon-filters { display: grid; grid-template-columns: minmax(220px,1.5fr) minmax(140px,.7fr) minmax(160px,.9fr); gap: 14px; margin-bottom: 24px; padding: 18px; border: 2px solid #111; border-radius: 14px; background: #fff; box-shadow: 6px 6px 0 #111; }
+.hackathon-filter,.hackathon-form-field { display: block; min-width: 0; color: #171717; font-size: 13px; font-weight: 800; }
+.hackathon-filter input,.hackathon-filter select,.hackathon-form-field input,.hackathon-form-field select,.hackathon-form-field textarea,.hackathon-chip-entry input { width: 100%; min-height: 44px; margin-top: 6px; padding: 9px 12px; border: 2px solid #111; border-radius: 10px; background: #fff; color: #111; font: 500 14px Inter,Arial,sans-serif; }
+.hackathon-form-field textarea { min-height: 94px; resize: vertical; line-height: 1.5; }
+.hackathon-filter input:focus,.hackathon-filter select:focus,.hackathon-form-field input:focus,.hackathon-form-field select:focus,.hackathon-form-field textarea:focus,.hackathon-chip-entry input:focus { outline: 3px solid #8a6b00; outline-offset: 2px; }
+.hackathon-filter input::placeholder,.hackathon-form-field input::placeholder,.hackathon-chip-entry input::placeholder { color: #666; opacity: 1; }
+.hackathon-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: stretch; gap: 18px; }
+.hackathon-card,.hackathon-form-card { min-width: 0; padding: clamp(17px,2vw,23px); border: 2px solid #111; border-radius: 14px; background: #fff; box-shadow: 6px 6px 0 #111; }
+.hackathon-card { display: flex; flex-direction: column; gap: 14px; }
+.event-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.event-card-heading h2 { margin: 2px 0 0; font-family: Archivo,Inter,sans-serif; font-size: clamp(19px,2vw,23px); font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.event-organizer { margin: 0; color: #555; font-size: 12px; font-weight: 700; }
+.mode-tag,.source-tag { display: inline-flex; flex: 0 0 auto; align-items: center; padding: 5px 9px; border: 2px solid #111; border-radius: 999px; background: #fff; color: #111; font-size: 11px; font-weight: 800; text-transform: capitalize; }
+.source-tag.email { background: #a5f3fc; color: #164e63; }
+.source-tag.manual { background: #fbcfe8; color: #831843; }
+.event-description { margin: 0; color: #444; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.event-meta { display: grid; gap: 8px; margin: 0; }
+.event-meta > div { display: grid; grid-template-columns: 82px minmax(0,1fr); gap: 8px; }
+.event-meta dt { color: #555; font-size: 11px; font-weight: 800; }
+.event-meta dd { min-width: 0; margin: 0; color: #222; font-size: 12px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.event-chip-group { display: grid; gap: 7px; }
+.event-chip-label { color: #555; font-size: 11px; font-weight: 800; }
+.event-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.event-chip { display: inline-flex; min-height: 31px; align-items: center; gap: 7px; padding: 5px 10px; border: 2px solid #111; border-radius: 999px; font-size: 11px; font-weight: 800; line-height: 1.2; }
+.theme-chip { background: #a5f3fc; color: #164e63; }
+.skill-chip { background: #bbf7d0; color: #14532d; }
+.event-chip button { display: inline-grid; width: 21px; height: 21px; place-items: center; padding: 0; border: 1px solid currentColor; border-radius: 50%; background: #fff; color: #111; font-size: 16px; font-weight: 800; cursor: pointer; }
+.hackathon-card > .hackathon-action { align-self: flex-start; margin-top: auto; }
+.hackathon-empty { display: grid; justify-items: center; gap: 9px; padding: 55px 20px; border: 2px dashed #555; border-radius: 14px; text-align: center; }
+.hackathon-empty > span { display: grid; width: 50px; height: 50px; place-items: center; border: 2px solid #111; border-radius: 12px; background: #ffd60a; font-size: 28px; font-weight: 800; }
+.hackathon-empty h2 { margin: 0; font-family: Archivo,Inter,sans-serif; font-size: 24px; font-weight: 800; }
+.hackathon-empty p { max-width: 500px; margin: 0; color: #4a4a4a; line-height: 1.5; }
+.hackathon-error,.hackathon-success { margin: 0 0 18px; padding: 12px 14px; border: 2px solid #111; border-radius: 10px; font-weight: 700; line-height: 1.5; }
+.hackathon-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #fecaca; color: #7f1d1d; }
+.hackathon-success { background: #bbf7d0; color: #14532d; }
+.hackathon-pagination { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 24px; color: #444; font-size: 13px; font-weight: 650; }
+.hackathon-pagination > div { display: flex; align-items: center; gap: 12px; }
+.hackathon-skeleton { min-height: 300px; padding: 21px; border: 2px solid #111; border-radius: 14px; background: #fff; box-shadow: 6px 6px 0 #111; }
+.hackathon-skeleton span { display: block; height: 14px; margin-bottom: 18px; border-radius: 6px; background: #e7e1d2; animation: skeletonPulse 1.2s ease-in-out infinite alternate; }
+.hackathon-skeleton span:first-child { width: 72%; height: 26px; }
+.hackathon-skeleton span:nth-child(2) { width: 92%; }
+.hackathon-skeleton span:nth-child(3) { width: 63%; }
+@keyframes skeletonPulse { from { opacity: .55; } to { opacity: 1; } }
+.hackathon-state { padding: 40px; color: #444; text-align: center; }
+.hackathon-back { padding: 4px 0; border: 0; background: transparent; color: #111; font: 800 13px Inter,Arial,sans-serif; text-decoration: underline; text-decoration-color: #ffd60a; text-decoration-thickness: 2px; text-underline-offset: 4px; cursor: pointer; }
+.hackathon-back:focus-visible { outline-offset: 4px; }
+.hackathon-form-page > .hackathon-back { margin-bottom: 14px; }
+.fill-switch { display: flex; width: fit-content; gap: 0; margin: 0 0 18px; padding: 4px; border: 2px solid #111; border-radius: 12px; background: #fff; box-shadow: 4px 4px 0 #111; }
+.fill-switch button { min-height: 42px; padding: 8px 15px; border: 2px solid transparent; border-radius: 8px; background: #fff; color: #111; font: 800 13px Inter,Arial,sans-serif; cursor: pointer; }
+.fill-switch button.selected { border-color: #111; background: #ffd60a; }
+.email-extract-card { margin: 0 0 18px; padding: 18px; border: 2px solid #111; border-radius: 14px; background: #fff; box-shadow: 6px 6px 0 #111; }
+.email-extract-card textarea { min-height: 140px; }
+.email-extract-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.email-extract-actions > span { color: #555; font-size: 12px; }
+.email-review-note { margin: -5px 0 8px; color: #7a2c54; font-size: 13px; font-weight: 700; }
+.hackathon-form-card { padding: clamp(18px,3vw,30px); }
+.hackathon-form-heading { display: flex; align-items: center; gap: 13px; margin-bottom: 24px; }
+.hackathon-form-heading h2 { margin: 0 0 3px; font-family: Archivo,Inter,sans-serif; font-size: 24px; font-weight: 800; }
+.hackathon-form-heading p { margin: 0; color: #555; font-size: 13px; }
+.hackathon-form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 17px; }
+.hackathon-form-field > span { color: #555; font-size: 11px; font-weight: 600; }
+.hackathon-form-field.field-span { grid-column: 1/-1; }
+.hackathon-form-field.ai-missing > input,.hackathon-form-field.ai-missing > select,.hackathon-form-field.ai-missing > textarea,.ai-missing .hackathon-chip-entry > input { border-color: #9d174d; background: #fbcfe8; }
+.hackathon-form-field.ai-missing > small:not(.form-field-error) { display: inline-block; margin-top: 5px; color: #831843; font-size: 12px; font-weight: 800; }
+.form-field-error { display: block; margin-top: 6px; padding: 7px 9px; border-radius: 6px; background: #fecaca; color: #7f1d1d; font-size: 12px; font-weight: 800; }
+.hackathon-chip-entry { display: flex; align-items: center; gap: 8px; }
+.hackathon-chip-entry > input { min-width: 0; flex: 1; }
+.empty-chip-copy { color: #666; font-size: 12px; font-weight: 500; }
+.hackathon-form-submit { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 26px; padding-top: 18px; border-top: 2px solid #111; }
+.hackathon-form-submit > span { color: #444; font-size: 13px; line-height: 1.5; }
+.submission-list { display: grid; gap: 18px; }
+.submission-card { gap: 13px; }
+.status-badge { display: inline-flex; min-height: 31px; flex: 0 0 auto; align-items: center; padding: 5px 10px; border: 2px solid #111; border-radius: 999px; color: #111; font-size: 11px; font-weight: 850; }
+.status-badge.pending { background: #ffd60a; }
+.status-badge.approved { background: #bbf7d0; color: #14532d; }
+.status-badge.rejected { background: #fecaca; color: #7f1d1d; }
+.submission-meta { display: flex; flex-wrap: wrap; gap: 8px 16px; color: #4a4a4a; font-size: 12px; font-weight: 650; }
+.submission-review-note { margin: 0; color: #555; font-size: 13px; }
+.rejection-reason { margin: 0; padding: 12px; border: 2px solid #111; border-radius: 9px; background: #fecaca; color: #7f1d1d; font-size: 13px; line-height: 1.5; }
+.submission-actions,.review-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.submission-actions { align-self: flex-start; }
+.pending-card .review-actions { padding-top: 13px; border-top: 2px solid #111; }
+.original-email-section { padding-top: 8px; border-top: 1px dashed #777; }
+.original-email-section pre { max-height: 280px; overflow: auto; margin: 10px 0 0; padding: 12px; border: 1.5px solid #111; border-radius: 8px; background: #fffaf4; color: #222; font: 12px/1.5 Inter,Arial,sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@media (max-width: 900px) { .hackathon-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 640px) {
+  .hackathon-page { padding: 0 14px 40px; }
+  .hackathon-page-inner { padding-top: 24px; }
+  .hackathon-page-title { align-items: flex-start; flex-direction: column; }
+  .hackathon-filters { grid-template-columns: 1fr; gap: 12px; padding: 14px; }
+  .hackathon-grid { grid-template-columns: 1fr; }
+  .hackathon-pagination { align-items: flex-start; flex-direction: column; }
+  .hackathon-pagination > div { width: 100%; justify-content: space-between; }
+  .hackathon-form-grid { grid-template-columns: 1fr; }
+  .hackathon-form-field.field-span { grid-column: auto; }
+  .hackathon-form-submit { align-items: stretch; flex-direction: column; }
+  .email-extract-actions { align-items: stretch; flex-direction: column; }
+  .fill-switch { width: 100%; }
+  .fill-switch button { flex: 1; padding-inline: 8px; }
+}

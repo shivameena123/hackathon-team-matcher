@@ -7,13 +7,13 @@ function Navbar({ user, logout, navigate }) {
           <span>Hackathon Team Matcher</span>
         </div>
         <div className="product-nav-links">
-          <a className="nav-item active" href="#top">Home</a>
-          <a className="nav-item" href="#features">Hackathons</a>
-          <a className="nav-item" href="#how-it-works">How it works</a>
-          <a className="nav-item" href="#features">Features</a>
+          <button className="nav-item active" type="button" onClick={() => navigate("/")}>Home</button>
+          <button className="nav-item" type="button" onClick={() => navigate("/hackathons")}>Hackathons</button>
+          <button className="nav-item" type="button" onClick={() => { navigate("/"); window.setTimeout(() => document.getElementById("how-it-works")?.scrollIntoView({ behavior: "smooth" }), 80); }}>How it works</button>
+          <button className="nav-item" type="button" onClick={() => { navigate("/"); window.setTimeout(() => document.getElementById("features")?.scrollIntoView({ behavior: "smooth" }), 80); }}>Features</button>
         </div>
         <div className="account-actions">
-          {user ? <><span className="nav-user-name">{user.fullName}</span><button className="sign-in-button" type="button" onClick={() => navigate("/profile")}>My Profile</button>{user.role === "admin" && <button className="sign-in-button" type="button" onClick={() => navigate("/admin")}>Admin</button>}<button className="btn btn-primary signup-button" type="button" onClick={logout}>Log out</button></> : <><button className="sign-in-button" type="button" onClick={() => navigate("/login")}>Login</button><button className="btn btn-primary signup-button" type="button" onClick={() => navigate("/signup")}>Sign Up</button></>}
+          {user ? <><span className="nav-user-name">{user.fullName}</span><button className="sign-in-button" type="button" onClick={() => navigate("/profile")}>My Profile</button><button className="sign-in-button" type="button" onClick={() => navigate("/hackathons/new")}>Add Hackathon</button><button className="sign-in-button" type="button" onClick={() => navigate("/hackathons/mine")}>My Submissions</button>{user.role === "admin" && <button className="sign-in-button" type="button" onClick={() => navigate("/admin/hackathons/pending")}>Pending</button>}<button className="btn btn-primary signup-button" type="button" onClick={logout}>Log out</button></> : <><button className="sign-in-button" type="button" onClick={() => navigate("/login")}>Login</button><button className="btn btn-primary signup-button" type="button" onClick={() => navigate("/signup")}>Sign Up</button></>}
         </div>
       </nav>
     </header>

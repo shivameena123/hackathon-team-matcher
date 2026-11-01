@@ -1,0 +1,55 @@
+import { useEffect, useState } from "react";
+import { apiRequest } from "../auth/api";
+import "./hackathons.css";
+
+function eventDate(date) {
+  if (!date) return "Date not listed";
+  return new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(date));
+}
+
+function EventCard({ event }) {
+  return <article className="hackathon-card">
+    <div className="event-card-heading"><div><p className="event-organizer">{event.organizerName || "HackMatch event"}</p><h2>{event.title}</h2></div><span className="mode-tag">{event.mode === "in-person" ? "Offline" : event.mode}</span></div>
+    {event.description && <p className="event-description">{event.description}</p>}
+    <dl className="event-meta"><div><dt>Dates</dt><dd>{eventDate(event.startDate)} – {eventDate(event.endDate)}</dd></div><div><dt>Location</dt><dd>{event.mode === "online" ? "Online" : event.location}</dd></div><div><dt>Team size</dt><dd>{event.teamSizeMin}–{event.teamSizeMax} members</dd></div>{event.registrationDeadline && <div><dt>Register by</dt><dd>{eventDate(event.registrationDeadline)}</dd></div>}</dl>
+    {event.themes.length > 0 && <div className="event-chip-group"><span className="event-chip-label">Themes</span><div className="event-chips">{event.themes.map((theme) => <span className="event-chip theme-chip" key={theme}>{theme}</span>)}</div></div>}
+    {event.requiredSkills.length > 0 && <div className="event-chip-group"><span className="event-chip-label">Skills</span><div className="event-chips">{event.requiredSkills.map((skill) => <span className="event-chip skill-chip" key={skill}>{skill}</span>)}</div></div>}
+    {event.registrationLink && <a className="hackathon-action secondary" href={event.registrationLink} target="_blank" rel="noopener noreferrer">Official link ↗</a>}
+  </article>;
+}
+
+export default function HackathonsPage({ user, navigate }) {
+  const [filters, setFilters] = useState({ search: "", mode: "", theme: "" });
+  const [page, setPage] = useState(1);
+  const [result, setResult] = useState({ items: [], pagination: { page: 1, totalPages: 1, total: 0 } });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    const params = new URLSearchParams({ page: String(page), limit: "9" });
+    if (filters.search.trim()) params.set("search", filters.search.trim());
+    if (filters.mode) params.set("mode", filters.mode);
+    if (filters.theme.trim()) params.set("theme", filters.theme.trim());
+    apiRequest(`/api/hackathons?${params.toString()}`).then((data) => { if (active) setResult(data); })
+      .catch((err) => { if (active) setError(err.message || "We couldn’t load hackathons. Please try again."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [filters, page, reload]);
+
+  const updateFilter = (field, value) => { setLoading(true); setError(""); setFilters((current) => ({ ...current, [field]: value })); setPage(1); };
+  const changePage = (update) => { setLoading(true); setError(""); setPage(update); };
+  return <main className="hackathon-page">
+    <div className="hackathon-page-inner">
+      <div className="hackathon-page-title"><div><p className="hackathon-eyebrow">FIND YOUR NEXT BUILD</p><h1>Hackathons</h1><p>Browse approved events and find the next challenge for your team.</p></div>{user && <button className="hackathon-action primary" type="button" onClick={() => navigate("/hackathons/new")}>＋ Add Hackathon</button>}</div>
+      <section className="hackathon-filters" aria-label="Filter hackathons">
+        <label className="hackathon-filter search-filter">Search by title<input type="search" value={filters.search} onChange={(event) => updateFilter("search", event.target.value)} placeholder="Search hackathons" /></label>
+        <label className="hackathon-filter">Mode<select value={filters.mode} onChange={(event) => updateFilter("mode", event.target.value)}><option value="">All modes</option><option value="online">Online</option><option value="offline">Offline</option><option value="hybrid">Hybrid</option></select></label>
+        <label className="hackathon-filter">Theme<input value={filters.theme} onChange={(event) => updateFilter("theme", event.target.value)} placeholder="e.g. Education" /></label>
+      </section>
+      {error && <div className="hackathon-error" role="alert"><span>{error}</span><button className="hackathon-action secondary small" type="button" onClick={() => { setLoading(true); setError(""); setReload((value) => value + 1); }}>Try again</button></div>}
+      {loading ? <div className="hackathon-grid" aria-label="Loading hackathons" aria-busy="true">{Array.from({ length: 6 }, (_, index) => <div className="hackathon-skeleton" key={index}><span /><span /><span /><span /></div>)}</div> : !error && result.items.length === 0 ? <div className="hackathon-empty"><span aria-hidden="true">⌕</span><h2>No hackathons found</h2><p>Try changing the filters, or check back after more events are approved.</p></div> : !error && <><div className="hackathon-grid">{result.items.map((event) => <EventCard event={event} key={event.id} />)}</div><div className="hackathon-pagination"><span>{result.pagination.total} approved event{result.pagination.total === 1 ? "" : "s"}</span><div><button className="hackathon-action secondary small" disabled={page <= 1} onClick={() => changePage((value) => value - 1)}>Previous</button><span>Page {result.pagination.page} of {Math.max(1, result.pagination.totalPages)}</span><button className="hackathon-action secondary small" disabled={page >= result.pagination.totalPages} onClick={() => changePage((value) => value + 1)}>Next</button></div></div></>}
+    </div>
+  </main>;
+}
