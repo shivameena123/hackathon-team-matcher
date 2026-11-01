@@ -1,0 +1,69 @@
+import mongoose from "mongoose";
+
+const { Schema } = mongoose;
+
+function isHttpUrl(value) {
+  if (!value) return true;
+  try {
+    const parsed = new URL(value);
+    return (parsed.protocol === "http:" || parsed.protocol === "https:") && Boolean(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+const hackathonSchema = new Schema(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 160 },
+    organizer: { type: String, trim: true, maxlength: 120 },
+    description: { type: String, trim: true, maxlength: 3000 },
+    themes: [{ type: String, trim: true }],
+    requiredSkills: [{ type: String, trim: true }],
+    mode: { type: String, enum: ["online", "in-person", "hybrid"] },
+    location: { type: String, trim: true, maxlength: 160 },
+    startDate: { type: Date, required: true },
+    endDate: { type: Date, required: true },
+    teamSizeMin: { type: Number, required: true, min: 1, default: 1 },
+    teamSizeMax: { type: Number, required: true, min: 1, default: 4 },
+    registrationLink: {
+      type: String,
+      trim: true,
+      validate: { validator: isHttpUrl, message: "Registration link must be a valid http or https URL." },
+    },
+    registrationDeadline: { type: Date },
+    createdBy: { type: Schema.Types.ObjectId, ref: "Student" },
+    reviewedBy: { type: Schema.Types.ObjectId, ref: "Student" },
+    reviewedAt: { type: Date },
+    rejectionReason: { type: String, trim: true, maxlength: 1000 },
+    source: { type: String, enum: ["manual", "email"], default: "manual" },
+    originalEmailText: { type: String, select: false },
+    isDemo: { type: Boolean, default: false, index: true },
+    status: {
+      type: String,
+      enum: ["pending", "approved", "rejected"],
+      default: "pending",
+      index: true,
+    },
+  },
+  { timestamps: true },
+);
+
+hackathonSchema.pre("validate", function validateHackathonDetails() {
+  if (this.startDate && this.endDate && this.endDate <= this.startDate) {
+    this.invalidate("endDate", "The end date must be after the start date.");
+  }
+
+  if (this.registrationDeadline && this.startDate && this.registrationDeadline > this.startDate) {
+    this.invalidate("registrationDeadline", "The registration deadline must be on or before the start date.");
+  }
+
+  if (this.teamSizeMin != null && this.teamSizeMax != null && this.teamSizeMin > this.teamSizeMax) {
+    this.invalidate("teamSizeMax", "The minimum team size cannot be greater than the maximum.");
+  }
+});
+
+hackathonSchema.index({ startDate: 1, status: 1 });
+
+const Hackathon = mongoose.models.Hackathon || mongoose.model("Hackathon", hackathonSchema);
+
+export default Hackathon;

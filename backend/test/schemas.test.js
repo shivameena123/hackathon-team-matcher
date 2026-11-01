@@ -1,0 +1,80 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import mongoose from "mongoose";
+import Student from "../src/models/Student.js";
+import Hackathon from "../src/models/Hackathon.js";
+import Team from "../src/models/Team.js";
+import Invitation from "../src/models/Invitation.js";
+
+const objectId = () => new mongoose.Types.ObjectId();
+const validHackathon = () => new Hackathon({
+  name: "Example event",
+  startDate: "2030-06-10",
+  endDate: "2030-06-11",
+  registrationDeadline: "2030-06-01",
+  teamSizeMin: 2,
+  teamSizeMax: 4,
+  registrationLink: "https://example.com/event",
+});
+
+test("Student lowercases email and hides password hashes by default", () => {
+  const student = new Student({ fullName: "Fake Student", email: "DEMO@example.com" });
+  assert.equal(student.email, "demo@example.com");
+  assert.equal(Student.schema.path("passwordHash").options.select, false);
+  assert.equal(student.role, "student");
+  assert.equal(student.isDemo, false);
+});
+
+test("Hackathon rejects an end date that is not after its start date", async () => {
+  const event = validHackathon();
+  event.endDate = event.startDate;
+  await assert.rejects(event.validate(), (error) => Boolean(error.errors.endDate));
+});
+
+test("Hackathon rejects late registration deadlines and reversed team sizes", async () => {
+  const event = validHackathon();
+  event.registrationDeadline = "2030-06-12";
+  event.teamSizeMin = 5;
+  event.teamSizeMax = 3;
+  await assert.rejects(event.validate(), (error) => Boolean(error.errors.registrationDeadline && error.errors.teamSizeMax));
+});
+
+test("Hackathon only accepts an http or https registration link", async () => {
+  const event = validHackathon();
+  event.registrationLink = "javascript:alert(1)";
+  await assert.rejects(event.validate(), (error) => Boolean(error.errors.registrationLink));
+});
+
+test("Team requires its leader in members and keeps the team within maxSize", async () => {
+  const leaderId = objectId();
+  const team = new Team({
+    eventId: objectId(),
+    leaderId,
+    members: [objectId(), objectId()],
+    maxSize: 2,
+  });
+  await assert.rejects(team.validate(), (error) => Boolean(error.errors.members));
+
+  team.members = [leaderId, objectId(), objectId()];
+  await assert.rejects(team.validate(), (error) => Boolean(error.errors.members));
+});
+
+test("Team defaults its member list to the leader and sets the planned size", async () => {
+  const leaderId = objectId();
+  const team = new Team({
+    eventId: objectId(),
+    leaderId,
+  });
+  await team.validate();
+  assert.equal(team.maxSize, 4);
+  assert.equal(team.members.length, 1);
+  assert.ok(team.members.some((memberId) => memberId.equals(leaderId)));
+});
+
+test("Invitation has the requested pending-only unique index", () => {
+  const pendingIndex = Invitation.schema.indexes().find(([keys, options]) =>
+    keys.team === 1 && keys.to === 1 && options.unique,
+  );
+  assert.ok(pendingIndex);
+  assert.deepEqual(pendingIndex[1].partialFilterExpression, { status: "pending" });
+});
