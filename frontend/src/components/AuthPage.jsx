@@ -20,8 +20,8 @@ export default function AuthPage({ mode, navigate, returnTo }) {
     if (Object.keys(next).length) { setErrors(next); return; }
     setSaving(true);
     try {
-      if (signup) { await register({ name: values.name, email: values.email, password: values.password, ...(values.collegeYear ? { collegeYear: values.collegeYear } : {}) }); navigate("/login", { replace: true, message: "Account created. You can now log in." }); }
-      else { await login(values.email, values.password); navigate(returnTo || "/profile", { replace: true }); }
+      if (signup) { await register({ name: values.name, email: values.email, password: values.password, ...(values.collegeYear ? { collegeYear: values.collegeYear } : {}) }); navigate("/", { replace: true }); }
+      else { await login(values.email, values.password); navigate(returnTo || "/", { replace: true }); }
     } catch (error) { setErrors(error.field ? { [error.field]: error.message } : { form: error.message }); }
     finally { setSaving(false); }
   }
@@ -36,6 +36,6 @@ export default function AuthPage({ mode, navigate, returnTo }) {
     <label className="auth-field">Password<div className="password-wrap"><input name="password" type={showPassword ? "text" : "password"} autoComplete={signup ? "new-password" : "current-password"} value={values.password} onChange={update} aria-invalid={Boolean(errors.password)} /><button type="button" className="show-password" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? "Hide" : "Show"}</button></div>{errors.password && <small>{errors.password}</small>}</label>
     {errors.form && <p className="auth-error" role="alert">{errors.form}</p>}
     <button className="btn btn-primary auth-submit" type="submit" disabled={saving}>{saving ? "Please wait…" : signup ? "Create account" : "Log in"}</button>
-    <p className="auth-switch">{signup ? "Already have an account?" : "New to HackMatch?"} <button type="button" onClick={() => navigate(signup ? "/login" : "/signup")}>{signup ? "Log in" : "Sign up"}</button></p>
+    <p className="auth-switch">{signup ? "Already have an account?" : "New to HackMatch?"} <button type="button" onClick={() => navigate(signup ? "/login" : "/signup", { state: returnTo ? { returnTo } : undefined })}>{signup ? "Log in" : "Sign up"}</button></p>
   </form></main>;
 }

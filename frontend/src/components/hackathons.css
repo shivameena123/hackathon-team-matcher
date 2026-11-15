@@ -42,6 +42,24 @@
 .skill-chip { background: #bbf7d0; color: #14532d; }
 .event-chip button { display: inline-grid; width: 21px; height: 21px; place-items: center; padding: 0; border: 1px solid currentColor; border-radius: 50%; background: #fff; color: #111; font-size: 16px; font-weight: 800; cursor: pointer; }
 .hackathon-card > .hackathon-action { align-self: flex-start; margin-top: auto; }
+.team-card-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: auto; }
+.team-card-actions .hackathon-action { margin-top: 0; }
+.team-detail-grid { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(280px,.8fr); align-items: start; gap: 18px; margin: 24px 0; }
+.team-detail-grid > .hackathon-card { min-height: 100%; }
+.team-detail-grid h2 { margin: 0 0 12px; font: 800 22px Archivo,Inter,sans-serif; }
+.team-member-row { display: flex; align-items: flex-start; gap: 12px; padding: 15px 0; border-top: 1.5px solid #ddd6c8; }
+.team-member-row > div:nth-child(2) { min-width: 0; flex: 1; }
+.team-member-row p { margin: 4px 0 9px; color: #555; font-size: 12px; }
+.team-avatar { display: grid; width: 42px; height: 42px; flex: 0 0 42px; place-items: center; border: 2px solid #111; border-radius: 50%; background: #a5f3fc; font-size: 18px; font-weight: 850; }
+.team-leader-tag,.team-recruiting { display: inline-flex; align-items: center; padding: 5px 9px; border: 2px solid #111; border-radius: 999px; background: #ffd60a; color: #111; font-size: 11px; font-weight: 800; }
+.team-coverage-section { display: grid; gap: 8px; margin: 18px 0; padding-top: 14px; border-top: 1.5px solid #ddd6c8; }
+.missing-chip { background: #fecaca; color: #7f1d1d; }
+.team-coverage-mini { display: grid; gap: 8px; }
+.team-coverage-mini > strong { font-size: 13px; }
+.team-leader-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 20px; padding-top: 15px; border-top: 2px solid #111; }
+.team-edit-form { margin-top: 22px; }
+.team-checkbox { display: flex; align-items: center; gap: 9px; align-self: center; min-height: 44px; font-size: 13px; font-weight: 750; }
+.team-checkbox input { width: 20px; height: 20px; accent-color: #ffd60a; }
 .hackathon-empty { display: grid; justify-items: center; gap: 9px; padding: 55px 20px; border: 2px dashed #555; border-radius: 14px; text-align: center; }
 .hackathon-empty > span { display: grid; width: 50px; height: 50px; place-items: center; border: 2px solid #111; border-radius: 12px; background: #ffd60a; font-size: 28px; font-weight: 800; }
 .hackathon-empty h2 { margin: 0; font-family: Archivo,Inter,sans-serif; font-size: 24px; font-weight: 800; }
@@ -114,4 +132,6 @@
   .email-extract-actions { align-items: stretch; flex-direction: column; }
   .fill-switch { width: 100%; }
   .fill-switch button { flex: 1; padding-inline: 8px; }
+  .team-detail-grid { grid-template-columns: 1fr; }
+  .team-card-actions { align-items: stretch; flex-direction: column; }
 }

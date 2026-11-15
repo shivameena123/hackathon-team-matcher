@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { apiRequest } from "../auth/api";
 import { useAuth } from "../auth/useAuth";
 import { addUniqueSkill, normalizedSkillKey } from "../auth/profileSkills";
+import { NavLink } from "react-router-dom";
 import "./profile.css";
 
 const blankProfile = { id: "", name: "", collegeYear: "", branch: "", bio: "", skills: [], interests: [], availability: "available", preferredRoles: [], projects: [] };
@@ -125,7 +126,7 @@ export default function MyProfile({ navigate }) {
   if (!profile.preferredRoles.length) hints.push("Choose the roles you enjoy");
 
   return <main className="profile-page" ref={pageTop}>
-    <header className="profile-topbar"><button type="button" className="profile-link-button" onClick={() => navigate("/")}>← Home</button><span>Signed in as <strong>{profile.name}</strong></span><button type="button" className="profile-link-button" onClick={() => { if (!dirty || window.confirm("You have unsaved changes. Leave this page?")) { window.__hackmatchProfileDirty = false; logout(); navigate("/"); } }}>Log out</button></header>
+    <header className="profile-topbar"><NavLink className="profile-link-button" to="/" end onClick={(event) => { event.preventDefault(); navigate("/"); }}>Home</NavLink><span>Signed in as <strong>{profile.name}</strong></span><NavLink className="profile-link-button active" to="/profile" end aria-current="page">My Profile</NavLink><button type="button" className="profile-link-button" onClick={() => { if (!dirty || window.confirm("You have unsaved changes. Leave this page?")) { window.__hackmatchProfileDirty = false; logout(); navigate("/"); } }}>Log out</button></header>
     <div className="profile-main"><div className="profile-title-row"><div><p className="profile-eyebrow">STUDENT PROFILE</p><h1>My Profile</h1><p className="profile-subtitle">Tell teammates what you’re good at and what you want to build.</p></div><button type="button" className="profile-button secondary" onClick={() => navigate(`/users/${profile.id}`)}>View public profile</button></div>
       {error && <p className="profile-error-banner" role="alert">{error}</p>}
       {success && <p className="profile-success" role="status">{success}</p>}

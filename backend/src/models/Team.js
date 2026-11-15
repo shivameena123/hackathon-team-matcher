@@ -33,9 +33,14 @@ const teamSchema = new Schema(
         },
       ],
     },
+    name: { type: String, trim: true, maxlength: 80 },
     projectName: { type: String, trim: true, maxlength: 120 },
-    projectDescription: { type: String, trim: true, maxlength: 2000 },
-    requiredSkills: [{ type: String, trim: true }],
+    projectDescription: { type: String, trim: true, maxlength: 1000 },
+    requiredSkills: {
+      type: [{ type: String, trim: true }],
+      default: [],
+      validate: { validator: (items) => items.length <= 20, message: "A team can list at most 20 required skills." },
+    },
     interestTags: [{ type: String, trim: true }],
     maxSize: { type: Number, min: 1 },
     lookingForMembers: { type: Boolean, default: true },
@@ -57,6 +62,8 @@ teamSchema.pre("validate", function validateMembersAndCapacity() {
 teamSchema.index({ eventId: 1, status: 1 });
 teamSchema.index({ leaderId: 1 });
 teamSchema.index({ members: 1 });
+// A student (including the leader) can belong to only one team per hackathon.
+teamSchema.index({ eventId: 1, members: 1 }, { unique: true, name: "unique_student_team_per_hackathon" });
 
 const Team = mongoose.models.Team || mongoose.model("Team", teamSchema);
 

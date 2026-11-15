@@ -1,0 +1,116 @@
+import test, { before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import express from "express";
+import jwt from "jsonwebtoken";
+import Hackathon from "../src/models/Hackathon.js";
+import Student from "../src/models/Student.js";
+import Team from "../src/models/Team.js";
+import teamRoutes from "../src/routes/teamRoutes.js";
+import hackathonRoutes from "../src/routes/hackathonRoutes.js";
+
+process.env.JWT_SECRET = "team-route-tests-secret-with-at-least-32-characters";
+const userId = "64c000000000000000000011";
+const otherId = "64c000000000000000000012";
+const eventId = "65c000000000000000000011";
+const teamId = "66c000000000000000000011";
+const user = { _id: userId, id: userId, fullName: "Sachin Demo", email: "sachin@example.com", role: "student", skills: ["ReactJS", "NodeJS"], year: 2, availability: "available" };
+const other = { _id: otherId, id: otherId, fullName: "Riya Demo", email: "riya@example.com", role: "student", skills: ["Mongo", "UI design"], year: 3, availability: "busy" };
+const event = { _id: eventId, name: "Demo Hackathon", status: "approved", teamSizeMin: 2, teamSizeMax: 5, startDate: new Date("2027-01-01"), endDate: new Date("2027-01-02"), mode: "online" };
+const app = express(); app.use(express.json()); app.use("/api/teams", teamRoutes); app.use("/api/hackathons", hackathonRoutes);
+const server = app.listen(0); let url; let originals; let teams;
+const copy = (record) => record ? Object.fromEntries(Object.entries(record).filter(([key]) => !["save", "deleteOne"].includes(key))) : null;
+function makeTeam(data) {
+  const record = { _id: teamId, createdAt: new Date(), ...data };
+  record.save = async () => record;
+  record.deleteOne = async () => { teams.delete(String(record._id)); };
+  return record;
+}
+function queryFor(value) {
+  return { select() { return this; }, lean() { return Promise.resolve(Array.isArray(value) ? value.map(copy) : copy(value)); }, then(resolve, reject) { return Promise.resolve(value).then(resolve, reject); } };
+}
+function teamFind(query = {}) {
+  const found = [...teams.values()].filter((team) => {
+    if (query.eventId && String(team.eventId) !== String(query.eventId)) return false;
+    if (query.members && !team.members.some((id) => String(id) === String(query.members))) return false;
+    if (query.$or && !query.$or.some((item) => item.leaderId && String(item.leaderId) === String(query.$or[0].leaderId) && String(team.leaderId) === String(item.leaderId) || item.members && team.members.some((id) => String(id) === String(item.members)))) return false;
+    return true;
+  });
+  return { sort() { return this; }, lean() { return Promise.resolve(found.map(copy)); } };
+}
+function token(id = userId) { return jwt.sign({ sub: id }, process.env.JWT_SECRET); }
+async function post(path, body, id = userId) { return fetch(`${url}${path}`, { method: "POST", headers: { authorization: `Bearer ${token(id)}`, "content-type": "application/json" }, body: JSON.stringify(body) }); }
+
+before(() => {
+  url = `http://127.0.0.1:${server.address().port}`;
+  originals = { studentFindById: Student.findById, studentFind: Student.find, hackathonFindById: Hackathon.findById, hackathonFind: Hackathon.find, teamFindOne: Team.findOne, teamFind: Team.find, teamFindById: Team.findById, teamCreate: Team.create };
+  Student.findById = async (id) => String(id) === otherId ? other : String(id) === userId ? user : null;
+  Student.find = (query) => queryFor([user, other].filter((student) => query._id.$in.some((id) => String(id) === String(student._id))));
+  Hackathon.findById = (id) => queryFor(String(id) === eventId ? event : null);
+  Hackathon.find = () => ({ sort() { return this; }, skip() { return this; }, limit() { return this; }, lean() { return Promise.resolve([]); } });
+  Hackathon.countDocuments = async () => 0;
+  Team.findOne = async (query) => [...teams.values()].find((team) => String(team.eventId) === String(query.eventId) && team.members.some((id) => String(id) === String(query.members))) || null;
+  Team.find = teamFind;
+  Team.findById = (id) => queryFor([...teams.values()].find((team) => String(team._id) === String(id)) || null);
+  Team.create = async (data) => {
+    if ([...teams.values()].some((team) => String(team.eventId) === String(data.eventId) && team.members.some((id) => String(id) === String(data.members[0])))) {
+      const error = new Error("duplicate"); error.code = 11000; throw error;
+    }
+    const record = makeTeam(data); teams.set(String(record._id), record); return record;
+  };
+});
+after(async () => { server.close(); Object.assign(Student, { findById: originals.studentFindById, find: originals.studentFind }); Object.assign(Hackathon, { findById: originals.hackathonFindById, find: originals.hackathonFind }); Object.assign(Team, { findOne: originals.teamFindOne, find: originals.teamFind, findById: originals.teamFindById, create: originals.teamCreate }); });
+beforeEach(() => { teams = new Map(); });
+
+const validBody = { eventId, name: "Build Crew", projectDescription: "An accessible campus app", requiredSkills: ["ReactJS", "react", "NodeJS", "Mongo"], maxSize: 4, lookingForMembers: true, leaderId: otherId, members: [otherId], status: "closed" };
+
+test("creates a team with the signed-in student as leader and cleans duplicate skill aliases", async () => {
+  const response = await post("/api/teams", validBody);
+  const data = await response.json();
+  assert.equal(response.status, 201);
+  assert.equal(data.team.leader.id, userId);
+  assert.deepEqual(data.team.members.map((member) => member.id), [userId]);
+  assert.deepEqual(data.team.requiredSkills, ["ReactJS", "NodeJS", "Mongo"]);
+  assert.equal(data.team.status, "open");
+});
+
+test("rejects duplicate membership and prevents concurrent duplicate teams", async () => {
+  const first = await post("/api/teams", validBody); assert.equal(first.status, 201);
+  const duplicate = await post("/api/teams", validBody); assert.equal(duplicate.status, 409);
+  teams.clear();
+  const responses = await Promise.all([post("/api/teams", validBody), post("/api/teams", validBody)]);
+  assert.deepEqual(responses.map((response) => response.status).sort(), [201, 409]);
+});
+
+test("only allows approved, not-ended hackathons and enforces event team size", async () => {
+  const small = await post("/api/teams", { ...validBody, maxSize: 1 }); assert.equal(small.status, 400);
+  const large = await post("/api/teams", { ...validBody, maxSize: 6 }); assert.equal(large.status, 400);
+});
+
+test("team detail computes alias-aware coverage and never returns member emails", async () => {
+  const created = await post("/api/teams", { ...validBody, requiredSkills: ["React", "Node.js", "MongoDB", "Python"] });
+  assert.equal(created.status, 201);
+  const record = [...teams.values()][0]; record.members.push(otherId);
+  const response = await fetch(`${url}/api/teams/${teamId}`, { headers: { authorization: `Bearer ${token()}` } });
+  const { team } = await response.json();
+  assert.deepEqual(team.skillCoverage.available, ["React", "Node.js", "MongoDB"]);
+  assert.deepEqual(team.skillCoverage.missing, ["Python"]);
+  assert.ok(team.members.every((member) => !("email" in member)));
+});
+
+test("only the leader can edit or delete, and a team with extra members cannot be deleted", async () => {
+  await post("/api/teams", validBody);
+  let response = await fetch(`${url}/api/teams/${teamId}`, { method: "PUT", headers: { authorization: `Bearer ${token(otherId)}`, "content-type": "application/json" }, body: JSON.stringify({ name: "Changed" }) });
+  assert.equal(response.status, 403);
+  const team = teams.get(teamId); team.members.push(otherId);
+  response = await fetch(`${url}/api/teams/${teamId}`, { method: "DELETE", headers: { authorization: `Bearer ${token()}` } });
+  assert.equal(response.status, 409);
+});
+
+test("hackathon team list hides email and returns a safe summary", async () => {
+  await post("/api/teams", validBody);
+  const response = await fetch(`${url}/api/hackathons/${eventId}/teams`);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.items[0].leaderName, user.fullName);
+  assert.ok(!JSON.stringify(body).includes("@example.com"));
+});

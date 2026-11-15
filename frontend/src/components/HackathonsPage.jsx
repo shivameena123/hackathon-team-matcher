@@ -7,7 +7,7 @@ function eventDate(date) {
   return new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(date));
 }
 
-function EventCard({ event }) {
+function EventCard({ event, user, navigate }) {
   return <article className="hackathon-card">
     <div className="event-card-heading"><div><p className="event-organizer">{event.organizerName || "HackMatch event"}</p><h2>{event.title}</h2></div><span className="mode-tag">{event.mode === "in-person" ? "Offline" : event.mode}</span></div>
     {event.description && <p className="event-description">{event.description}</p>}
@@ -15,6 +15,7 @@ function EventCard({ event }) {
     {event.themes.length > 0 && <div className="event-chip-group"><span className="event-chip-label">Themes</span><div className="event-chips">{event.themes.map((theme) => <span className="event-chip theme-chip" key={theme}>{theme}</span>)}</div></div>}
     {event.requiredSkills.length > 0 && <div className="event-chip-group"><span className="event-chip-label">Skills</span><div className="event-chips">{event.requiredSkills.map((skill) => <span className="event-chip skill-chip" key={skill}>{skill}</span>)}</div></div>}
     {event.registrationLink && <a className="hackathon-action secondary" href={event.registrationLink} target="_blank" rel="noopener noreferrer">Official link ↗</a>}
+    <div className="team-card-actions"><button className="hackathon-action secondary small" type="button" onClick={() => navigate(`/hackathons/${event.id}/teams`)}>View teams</button>{user?.role === "student" && <button className="hackathon-action primary small" type="button" onClick={() => navigate(`/teams/new?eventId=${encodeURIComponent(event.id)}`)}>＋ Create team</button>}</div>
   </article>;
 }
 
@@ -49,7 +50,7 @@ export default function HackathonsPage({ user, navigate }) {
         <label className="hackathon-filter">Theme<input value={filters.theme} onChange={(event) => updateFilter("theme", event.target.value)} placeholder="e.g. Education" /></label>
       </section>
       {error && <div className="hackathon-error" role="alert"><span>{error}</span><button className="hackathon-action secondary small" type="button" onClick={() => { setLoading(true); setError(""); setReload((value) => value + 1); }}>Try again</button></div>}
-      {loading ? <div className="hackathon-grid" aria-label="Loading hackathons" aria-busy="true">{Array.from({ length: 6 }, (_, index) => <div className="hackathon-skeleton" key={index}><span /><span /><span /><span /></div>)}</div> : !error && result.items.length === 0 ? <div className="hackathon-empty"><span aria-hidden="true">⌕</span><h2>No hackathons found</h2><p>Try changing the filters, or check back after more events are approved.</p></div> : !error && <><div className="hackathon-grid">{result.items.map((event) => <EventCard event={event} key={event.id} />)}</div><div className="hackathon-pagination"><span>{result.pagination.total} approved event{result.pagination.total === 1 ? "" : "s"}</span><div><button className="hackathon-action secondary small" disabled={page <= 1} onClick={() => changePage((value) => value - 1)}>Previous</button><span>Page {result.pagination.page} of {Math.max(1, result.pagination.totalPages)}</span><button className="hackathon-action secondary small" disabled={page >= result.pagination.totalPages} onClick={() => changePage((value) => value + 1)}>Next</button></div></div></>}
+      {loading ? <div className="hackathon-grid" aria-label="Loading hackathons" aria-busy="true">{Array.from({ length: 6 }, (_, index) => <div className="hackathon-skeleton" key={index}><span /><span /><span /><span /></div>)}</div> : !error && result.items.length === 0 ? <div className="hackathon-empty"><span aria-hidden="true">⌕</span><h2>No hackathons found</h2><p>Try changing the filters, or check back after more events are approved.</p></div> : !error && <><div className="hackathon-grid">{result.items.map((event) => <EventCard event={event} user={user} navigate={navigate} key={event.id} />)}</div><div className="hackathon-pagination"><span>{result.pagination.total} approved event{result.pagination.total === 1 ? "" : "s"}</span><div><button className="hackathon-action secondary small" disabled={page <= 1} onClick={() => changePage((value) => value - 1)}>Previous</button><span>Page {result.pagination.page} of {Math.max(1, result.pagination.totalPages)}</span><button className="hackathon-action secondary small" disabled={page >= result.pagination.totalPages} onClick={() => changePage((value) => value + 1)}>Next</button></div></div></>}
     </div>
   </main>;
 }

@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "../auth/api";
+import { NavLink, useLocation } from "react-router-dom";
 import "./profile.css";
 
 export default function PublicProfile({ id, navigate }) {
+  const location = useLocation();
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -16,7 +18,7 @@ export default function PublicProfile({ id, navigate }) {
   }, [id]);
 
   return <main className="profile-page public-profile-page">
-    <header className="profile-topbar"><button type="button" className="profile-link-button" onClick={() => navigate("/profile")}>← My profile</button><span>HackMatch student profile</span><button type="button" className="profile-link-button" onClick={() => navigate("/")}>Home</button></header>
+    <header className="profile-topbar"><NavLink className="profile-link-button active" to="/profile" aria-current={location.pathname.startsWith("/users/") ? "page" : undefined}>My profile</NavLink><span>HackMatch student profile</span><NavLink className="profile-link-button" to="/" end>Home</NavLink></header>
     {loading ? <p className="profile-state">Loading student profile…</p> : error ? <section className="profile-card profile-state"><h1>Profile not found</h1><p>{error}</p><button type="button" className="profile-button secondary" onClick={() => navigate("/profile")}>Back to my profile</button></section> : <div className="profile-main public-profile-main">
       <section className="public-profile-hero profile-card"><p className="profile-eyebrow">HACKMATCH STUDENT</p><h1>{profile.name}</h1><p className="public-profile-meta">{profile.branch || "Student"}{profile.collegeYear ? ` · Year ${profile.collegeYear}` : ""}</p><span className={`availability-badge ${profile.availability === "busy" ? "busy" : "available"}`}>{profile.availability === "busy" ? "Busy" : "Available"}</span>{profile.bio && <p className="public-profile-bio">{profile.bio}</p>}</section>
       <section className="profile-card"><div className="profile-section-heading"><div><span className="profile-step">01</span><h2>Skills</h2></div></div>{profile.skills.length ? <div className="profile-chips">{profile.skills.map((skill, index) => <span className="profile-chip skill-chip" key={`${skill}-${index}`}>{skill}</span>)}</div> : <div className="profile-empty"><strong>No skills listed yet.</strong><span>This student hasn’t added skills to their profile.</span></div>}</section>

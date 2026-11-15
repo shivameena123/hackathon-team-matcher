@@ -28,14 +28,15 @@ button:focus-visible { outline: 3px solid #6f4fe8; outline-offset: 3px; }
 
 .site-navbar { position: sticky; top: 0; z-index: 10; border-bottom: 1px solid var(--ink); background: #fffdf8; }
 .navbar-inner { min-height: clamp(58px,4.9vw,92px); display: flex; align-items: center; justify-content: space-between; gap: 20px; }
-.site-brand { display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: clamp(17px,1.3vw,25px); font-weight: 800; white-space: nowrap; }
+.site-brand { display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: clamp(17px,1.3vw,25px); font-weight: 800; text-decoration: none; white-space: nowrap; }
 .brand-mark { display: grid; width: clamp(31px,2.6vw,49px); height: clamp(31px,2.6vw,49px); place-items: center; border: 2px solid var(--ink); border-radius: 10px; background: var(--yellow); font-size: clamp(18px,1.5vw,28px); line-height: 1; }
 .product-nav-links,.account-actions { display: flex; align-items: center; gap: 13px; }
-.nav-item,.sign-in-button { padding: 7px 4px; border: 0; color: var(--ink); background: transparent; font: inherit; font-size: clamp(12px,.95vw,18px); font-weight: 600; text-decoration: none; white-space: nowrap; }
-.nav-item.active { text-decoration: underline; text-decoration-color: var(--yellow); text-decoration-thickness: 3px; text-underline-offset: 5px; }
-.nav-item { border-radius: 5px; transition: color .16s ease, background-color .16s ease, transform .16s ease; }
-.nav-item:hover,.nav-item:focus-visible { color: var(--ink); background: var(--yellow); text-decoration: none; transform: translateY(-1px); }
+.nav-item,.sign-in-button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; padding: 7px 5px; border: 0; border-radius: 5px; color: #44403c; background: transparent; font: inherit; font-size: clamp(12px,.95vw,18px); font-weight: 400; text-decoration: none; white-space: nowrap; transition: color .16s ease, text-decoration-color .16s ease; }
+.nav-item.active { color: var(--ink); font-weight: 800; text-decoration: underline; text-decoration-color: #ffd60a; text-decoration-thickness: 3px; text-underline-offset: 6px; }
+.nav-item:hover,.nav-item:focus-visible { color: #111111; text-decoration: underline; text-decoration-color: #a5f3fc; text-decoration-thickness: 3px; text-underline-offset: 6px; }
+.site-navbar a:focus-visible,.site-navbar button:focus-visible { outline: 2px solid #111111; outline-offset: 2px; }
 .account-actions { gap: 9px; }
+.account-actions .signup-button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; text-decoration: none; }
 .btn { border: 2px solid var(--ink); border-radius: 11px; color: var(--ink); font-family: inherit; font-size: clamp(12px,.95vw,18px); font-weight: 700; box-shadow: 4px 4px 0 var(--ink); transition: transform .12s ease, box-shadow .12s ease; }
 .btn:hover { transform: translate(-2px,-2px); box-shadow: 6px 6px 0 var(--ink); }
 .btn:active { transform: translate(3px,3px); box-shadow: none; }
@@ -152,7 +153,7 @@ button:focus-visible { outline: 3px solid #6f4fe8; outline-offset: 3px; }
   .brand-mark { width: 23px; height: 23px; }
   .account-actions { order: 2; width: 100%; max-width: 100%; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
   .product-nav-links { order: 3; width: 100%; justify-content: space-between; gap: 6px; border-top: 1px solid #ddd; padding-top: 5px; }
-  .nav-item,.sign-in-button { font-size: 9px; }
+  .nav-item,.sign-in-button { min-height: 44px; font-size: 12px; }
   .account-actions { margin-left: auto; }
   .signup-button { padding: 5px 9px; }
   .hero-content { padding-top: 34px; padding-bottom: 38px; }

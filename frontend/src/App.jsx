@@ -12,58 +12,57 @@ import HackathonsPage from "./components/HackathonsPage";
 import HackathonFormPage from "./components/HackathonFormPage";
 import MySubmissionsPage from "./components/MySubmissionsPage";
 import PendingHackathonsPage from "./components/PendingHackathonsPage";
+import { CreateTeamPage, HackathonTeamsPage, MyTeamsPage, TeamDetailPage } from "./components/TeamPages";
 import { AuthProvider } from "./auth/AuthContext";
 import { useAuth } from "./auth/useAuth";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
+import { BrowserRouter, Navigate, useLocation, useNavigate } from "react-router-dom";
 
-function ProtectedRoute({ children, admin = false, navigate }) {
+function ProtectedRoute({ children, admin = false }) {
   const { user, loading } = useAuth();
-  useEffect(() => {
-    if (!loading && !user) navigate("/login", { replace: true, returnTo: window.location.pathname });
-  }, [loading, user, navigate]);
+  const location = useLocation();
   if (loading) return <main className="auth-page"><p>Checking your account…</p></main>;
-  if (!user) return <main className="auth-page"><p>Taking you to sign in…</p></main>;
+  if (!user) return <Navigate to="/login" replace state={{ returnTo: `${location.pathname}${location.search}${location.hash}` }} />;
   if (admin && user.role !== "admin") return <main className="auth-page"><section className="auth-card"><h1>Not allowed</h1><p>Your account does not have permission to open this page.</p></section></main>;
   return children;
 }
 
 function AppContent() {
-  const [location, setLocation] = useState({ path: window.location.pathname, search: window.location.search, message: "" });
-  const { user, logout } = useAuth();
+  const location = useLocation();
+  const routerNavigate = useNavigate();
+  const { user, logout, loading: authLoading } = useAuth();
   const navigate = useCallback((path, options = {}) => {
     if (window.__hackmatchProfileDirty && !window.confirm("You have unsaved profile changes. Leave this page without saving?")) return;
     window.__hackmatchProfileDirty = false;
-    const destination = new URL(path, window.location.origin);
-    if (options.replace) window.history.replaceState({}, "", destination);
-    else window.history.pushState({}, "", destination);
-    setLocation({ path: destination.pathname, search: destination.search, message: options.message || "", returnTo: options.returnTo || "" });
-    window.scrollTo(0, 0);
-  }, []);
-  useEffect(() => {
-    const pop = () => {
-      const path = window.location.pathname;
-      if (window.__hackmatchProfileDirty && !window.confirm("You have unsaved profile changes. Leave this page without saving?")) {
-        window.history.pushState({}, "", `${location.path}${location.search || ""}`);
-        return;
-      }
-      window.__hackmatchProfileDirty = false;
-      setLocation({ path, search: window.location.search, message: "" });
-    };
-    window.addEventListener("popstate", pop);
-    return () => window.removeEventListener("popstate", pop);
-  }, [location.path, location.search]);
+    const destination = new URL(typeof path === "string" ? path : "/", window.location.origin);
+    if (destination.origin !== window.location.origin) return;
+    routerNavigate(`${destination.pathname}${destination.search}${destination.hash}`, {
+      replace: Boolean(options.replace),
+      state: { ...(options.state || {}), ...(options.message ? { message: options.message } : {}), ...(options.returnTo ? { returnTo: options.returnTo } : {}) },
+    });
+    if (!destination.hash) window.scrollTo(0, 0);
+  }, [routerNavigate]);
 
-  if (location.path === "/login" || location.path === "/signup") {
-    return <><AuthPage mode={location.path === "/signup" ? "signup" : "login"} navigate={navigate} returnTo={location.returnTo} />{location.message && <div className="auth-toast" role="status">{location.message}</div>}</>;
+  if (location.pathname === "/login" || location.pathname === "/signup") {
+    if (authLoading) return <main className="auth-page"><p>Checking your account…</p></main>;
+    if (user) return <Navigate to="/" replace />;
+    const returnTo = safeInternalPath(location.state?.returnTo);
+    return <><AuthPage mode={location.pathname === "/signup" ? "signup" : "login"} navigate={navigate} returnTo={returnTo} />{location.state?.message && <div className="auth-toast" role="status">{location.state.message}</div>}</>;
   }
-  if (location.path === "/profile") return <ProtectedRoute navigate={navigate}><MyProfile navigate={navigate} /></ProtectedRoute>;
-  if (location.path.startsWith("/users/")) return <ProtectedRoute navigate={navigate}><PublicProfile id={location.path.slice("/users/".length)} navigate={navigate} /></ProtectedRoute>;
-  if (location.path === "/admin") return <AdminRoute navigate={navigate}><main className="auth-page"><section className="auth-card"><h1>Admin area</h1><p>You are signed in as an administrator.</p></section></main></AdminRoute>;
-  const appNavbar = <Navbar user={user} logout={() => { logout(); navigate("/"); }} navigate={navigate} />;
-  if (location.path === "/hackathons") return <>{appNavbar}<HackathonsPage user={user} navigate={navigate} /></>;
-  if (location.path === "/hackathons/new") return <ProtectedRoute navigate={navigate}>{appNavbar}<HackathonFormPage navigate={navigate} editId={new URLSearchParams(location.search).get("edit") || ""} /></ProtectedRoute>;
-  if (location.path === "/hackathons/mine") return <ProtectedRoute navigate={navigate}>{appNavbar}<MySubmissionsPage navigate={navigate} message={location.message} /></ProtectedRoute>;
-  if (location.path === "/admin/hackathons/pending") return <AdminRoute navigate={navigate}>{appNavbar}<PendingHackathonsPage /></AdminRoute>;
+  if (location.pathname === "/profile") return <ProtectedRoute navigate={navigate}><MyProfile navigate={navigate} /></ProtectedRoute>;
+  if (location.pathname.startsWith("/users/")) return <ProtectedRoute navigate={navigate}><PublicProfile id={location.pathname.slice("/users/".length)} navigate={navigate} /></ProtectedRoute>;
+  const appNavbar = <Navbar user={user} logout={() => { logout(); navigate("/"); }} />;
+  if (location.pathname === "/admin") return <AdminRoute navigate={navigate}>{appNavbar}<main className="auth-page"><section className="auth-card"><h1>Admin area</h1><p>You are signed in as an administrator.</p></section></main></AdminRoute>;
+  const hackathonTeamsMatch = location.pathname.match(/^\/hackathons\/([a-f\d]{24})\/teams$/i);
+  const teamDetailMatch = location.pathname.match(/^\/teams\/([a-f\d]{24})$/i);
+  if (location.pathname === "/teams/new") return <ProtectedRoute navigate={navigate}>{appNavbar}<CreateTeamPage navigate={navigate} eventId={new URLSearchParams(location.search).get("eventId") || ""} /></ProtectedRoute>;
+  if (location.pathname === "/teams/mine") return <ProtectedRoute navigate={navigate}>{appNavbar}<MyTeamsPage navigate={navigate} /></ProtectedRoute>;
+  if (teamDetailMatch) return <ProtectedRoute navigate={navigate}>{appNavbar}<TeamDetailPage id={teamDetailMatch[1]} navigate={navigate} /></ProtectedRoute>;
+  if (hackathonTeamsMatch) return <>{appNavbar}<HackathonTeamsPage id={hackathonTeamsMatch[1]} navigate={navigate} /></>;
+  if (location.pathname === "/hackathons") return <>{appNavbar}<HackathonsPage user={user} navigate={navigate} /></>;
+  if (location.pathname === "/hackathons/new") return <ProtectedRoute navigate={navigate}>{appNavbar}<HackathonFormPage navigate={navigate} editId={new URLSearchParams(location.search).get("edit") || ""} /></ProtectedRoute>;
+  if (location.pathname === "/hackathons/mine") return <ProtectedRoute navigate={navigate}>{appNavbar}<MySubmissionsPage navigate={navigate} message={location.state?.message} /></ProtectedRoute>;
+  if (location.pathname === "/admin/hackathons/pending") return <AdminRoute navigate={navigate}>{appNavbar}<PendingHackathonsPage /></AdminRoute>;
   return (
     <>
       {appNavbar}
@@ -83,6 +82,14 @@ function AdminRoute({ children, navigate }) {
   return <ProtectedRoute admin navigate={navigate}>{children}</ProtectedRoute>;
 }
 
-function App() { return <AuthProvider><AppContent /></AuthProvider>; }
+function safeInternalPath(candidate) {
+  if (typeof candidate !== "string" || !candidate.startsWith("/") || candidate.startsWith("//")) return "";
+  try {
+    const target = new URL(candidate, window.location.origin);
+    return target.origin === window.location.origin ? `${target.pathname}${target.search}${target.hash}` : "";
+  } catch { return ""; }
+}
+
+function App() { return <BrowserRouter><AuthProvider><AppContent /></AuthProvider></BrowserRouter>; }
 
 export default App;

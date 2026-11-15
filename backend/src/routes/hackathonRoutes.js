@@ -1,6 +1,9 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import Hackathon from "../models/Hackathon.js";
+import Team from "../models/Team.js";
+import Student from "../models/Student.js";
+import { normalizeSkill, normalizeSkills } from "../utils/skills.js";
 import { requireAdmin, requireAuth } from "../middleware/auth.js";
 import { AIConfigurationError, AIExtractionError, extractHackathonFromText } from "../services/aiExtractor.js";
 import { cleanString, HackathonFieldError, validateExtractedHackathon, validateHackathonInput } from "../utils/hackathonValidation.js";
@@ -139,6 +142,26 @@ router.post("/extract", requireAuth, extractLimiter, async (request, response) =
     if (error instanceof AIExtractionError) return response.status(502).json({ message: error.message });
     return response.status(502).json({ message: "Could not extract hackathon details right now." });
   }
+});
+
+router.get("/:id/teams", async (request, response) => {
+  if (!validId(request.params.id)) return response.status(404).json({ message: "Approved hackathon not found." });
+  try {
+    const event = await Hackathon.findById(request.params.id).select("name status").lean();
+    if (!event || event.status !== "approved") return response.status(404).json({ message: "Approved hackathon not found." });
+    const teams = await Team.find({ eventId: event._id }).sort({ createdAt: -1 }).lean();
+    const items = await Promise.all(teams.map(async (team) => {
+      const memberIds = Array.isArray(team.members) ? [...team.members] : [];
+      if (team.leaderId && !memberIds.some((memberId) => String(memberId) === String(team.leaderId))) memberIds.unshift(team.leaderId);
+      const students = memberIds.length ? await Student.find({ _id: { $in: memberIds } }).select("fullName skills").lean() : [];
+      const skillSet = new Set(students.flatMap((student) => normalizeSkills(student.skills)));
+      const missingSkills = (team.requiredSkills || []).filter((skill) => !skillSet.has(normalizeSkill(skill)));
+      const leader = students.find((student) => String(student._id) === String(team.leaderId));
+      const status = team.status === "closed" ? "closed" : memberIds.length >= team.maxSize ? "full" : "open";
+      return { id: String(team._id), name: team.name || team.projectName || "Hackathon team", leaderName: leader?.fullName || "Team leader", memberCount: memberIds.length, maxSize: team.maxSize, missingSkills, lookingForMembers: team.lookingForMembers, status };
+    }));
+    return response.json({ hackathon: { id: String(event._id), title: event.name }, items });
+  } catch { return response.status(500).json({ message: "Could not load teams for this hackathon." }); }
 });
 
 router.get("/mine", requireAuth, async (request, response) => {
