@@ -1,7 +1,7 @@
 import { Router } from "express";
 import Student from "../models/Student.js";
 import { requireAuth } from "../middleware/auth.js";
-import { cleanSkillLabels } from "../utils/skills.js";
+import { normalizeSkills } from "../utils/skills.js";
 
 const router = Router();
 const cleanText = (value) => value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
@@ -18,14 +18,22 @@ function readText(value, field, maxLength, { required = false } = {}) {
   return text;
 }
 
-function readList(value, field, maxItems) {
+function readList(value, field, maxItems, { skills = false } = {}) {
   if (!Array.isArray(value)) throw new FieldError(field, "Choose a list of items.");
   if (value.length > maxItems) throw new FieldError(field, `Add no more than ${maxItems} items.`);
   for (const item of value) {
     if (typeof item !== "string") throw new FieldError(field, "Each item must be text.");
     if (cleanText(item).length > 80) throw new FieldError(field, "Each item must be 80 characters or fewer.");
   }
-  return cleanSkillLabels(value.map(cleanText));
+  const cleaned = value.map(cleanText);
+  if (skills) return normalizeSkills(cleaned);
+  const seen = new Set();
+  return cleaned.filter((item) => {
+    const key = item.toLowerCase();
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 function readUrl(value, field) {
@@ -50,7 +58,7 @@ function readProjects(value) {
     const description = project.description === undefined ? "" : readText(project.description, `${prefix}.description`, 500);
     const contributionInput = project.myContribution ?? "";
     const contribution = readText(contributionInput, `${prefix}.myContribution`, 300);
-    const technologies = readList(project.technologies ?? [], `${prefix}.technologies`, 15);
+    const technologies = readList(project.technologies ?? [], `${prefix}.technologies`, 15, { skills: true });
     const url = readUrl(project.githubLink, `${prefix}.githubLink`);
     const demoLink = readUrl(project.demoLink, `${prefix}.demoLink`);
     return { title, description, technologies, contribution, url, demoLink };
@@ -70,7 +78,7 @@ function projectView(project) {
     id: project._id ? String(project._id) : undefined,
     title: project.title,
     description: project.description || "",
-    technologies: project.technologies || [],
+    technologies: normalizeSkills(project.technologies),
     myContribution: project.contribution || "",
     githubLink: safeStoredUrl(project.url),
     demoLink: safeStoredUrl(project.demoLink),
@@ -84,7 +92,7 @@ function profileView(student, { includeEmail = false } = {}) {
     collegeYear: student.year ?? "",
     branch: student.branch || "",
     bio: student.bio || "",
-    skills: student.skills || [],
+    skills: normalizeSkills(student.skills),
     interests: student.interests || [],
     availability: student.availability === "busy" ? "busy" : "available",
     preferredRoles: student.preferredRoles || [],
@@ -116,7 +124,7 @@ router.put("/profile", requireAuth, async (request, response) => {
     }
     if (Object.hasOwn(body, "branch")) student.branch = readText(body.branch, "branch", 120);
     if (Object.hasOwn(body, "bio")) student.bio = readText(body.bio, "bio", 300);
-    if (Object.hasOwn(body, "skills")) student.skills = readList(body.skills, "skills", 30);
+    if (Object.hasOwn(body, "skills")) student.skills = readList(body.skills, "skills", 30, { skills: true });
     if (Object.hasOwn(body, "interests")) student.interests = readList(body.interests, "interests", 20);
     if (Object.hasOwn(body, "preferredRoles")) student.preferredRoles = readList(body.preferredRoles, "preferredRoles", 30);
     if (Object.hasOwn(body, "availability")) {

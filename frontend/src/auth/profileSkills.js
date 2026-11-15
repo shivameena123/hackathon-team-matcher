@@ -1,12 +1,13 @@
-const aliases = { node: "node.js", nodejs: "node.js", "node.js": "node.js", reactjs: "react", "react.js": "react", react: "react", mongo: "mongodb", mongodb: "mongodb" };
+import { normalizeSkill, normalizeSkills, skillComparisonKey } from "../../../shared/skills.mjs";
 
 export function normalizedSkillKey(value) {
-  const key = value.trim().toLowerCase().replace(/\s+/g, " ");
-  return aliases[key] || key;
+  return skillComparisonKey(value);
 }
 
 export function addUniqueSkill(list, value) {
-  const label = value.trim().replace(/\s+/g, " ");
-  if (!label || list.some((item) => normalizedSkillKey(item) === normalizedSkillKey(label))) return list;
-  return [...list, label];
+  const key = skillComparisonKey(value);
+  if (!key || list.some((item) => skillComparisonKey(item) === key)) return list;
+  return [...list, normalizeSkill(value)];
 }
+
+export { normalizeSkill, normalizeSkills };

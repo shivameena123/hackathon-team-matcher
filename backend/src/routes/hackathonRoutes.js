@@ -3,7 +3,7 @@ import rateLimit from "express-rate-limit";
 import Hackathon from "../models/Hackathon.js";
 import Team from "../models/Team.js";
 import Student from "../models/Student.js";
-import { normalizeSkill, normalizeSkills } from "../utils/skills.js";
+import { normalizeSkills, skillComparisonKey } from "../utils/skills.js";
 import { requireAdmin, requireAuth } from "../middleware/auth.js";
 import { AIConfigurationError, AIExtractionError, extractHackathonFromText } from "../services/aiExtractor.js";
 import { cleanString, HackathonFieldError, validateExtractedHackathon, validateHackathonInput } from "../utils/hackathonValidation.js";
@@ -30,7 +30,7 @@ function eventView(event, { privateFields = false } = {}) {
     organizerName: data.organizer || "",
     description: data.description || "",
     themes: data.themes || [],
-    requiredSkills: data.requiredSkills || [],
+    requiredSkills: normalizeSkills(data.requiredSkills),
     mode: apiMode(data.mode),
     location: data.location || "",
     startDate: data.startDate ? new Date(data.startDate).toISOString() : null,
@@ -65,7 +65,7 @@ function modelInput(event) {
     organizerName: event.organizer || "",
     description: event.description || "",
     themes: event.themes || [],
-    requiredSkills: event.requiredSkills || [],
+    requiredSkills: normalizeSkills(event.requiredSkills),
     mode: apiMode(event.mode),
     location: event.location || "",
     startDate: event.startDate,
@@ -104,7 +104,7 @@ function buildPublicQuery(request, response) {
     query.mode = modelMode(mode);
   }
   if (request.query.theme) query.themes = new RegExp(escapeRegex(String(request.query.theme).trim()), "i");
-  if (request.query.skill) query.requiredSkills = new RegExp(escapeRegex(String(request.query.skill).trim()), "i");
+  const skillKey = request.query.skill ? skillComparisonKey(String(request.query.skill)) : "";
   if (request.query.search) query.name = new RegExp(escapeRegex(String(request.query.search).trim()), "i");
   const upcoming = request.query.upcoming !== "false";
   if (upcoming) {
@@ -112,20 +112,30 @@ function buildPublicQuery(request, response) {
     today.setUTCHours(0, 0, 0, 0);
     query.endDate = { $gte: today };
   }
-  return query;
+  return { query, skillKey };
 }
 
 router.get("/", async (request, response) => {
   let filter;
-  try { filter = buildPublicQuery(request, response); }
+  let skillKey;
+  try { ({ query: filter, skillKey } = buildPublicQuery(request, response)); }
   catch (error) { return sendFieldError(response, error); }
   const page = Math.max(1, Number.parseInt(request.query.page, 10) || 1);
   const limit = Math.min(20, Math.max(1, Number.parseInt(request.query.limit, 10) || 9));
   try {
-    const [total, events] = await Promise.all([
-      Hackathon.countDocuments(filter),
-      Hackathon.find(filter).sort({ startDate: 1 }).skip((page - 1) * limit).limit(limit).lean(),
-    ]);
+    let total;
+    let events;
+    if (skillKey) {
+      const matchingEvents = (await Hackathon.find(filter).sort({ startDate: 1 }).lean())
+        .filter((event) => normalizeSkills(event.requiredSkills).some((skill) => skillComparisonKey(skill) === skillKey));
+      total = matchingEvents.length;
+      events = matchingEvents.slice((page - 1) * limit, page * limit);
+    } else {
+      [total, events] = await Promise.all([
+        Hackathon.countDocuments(filter),
+        Hackathon.find(filter).sort({ startDate: 1 }).skip((page - 1) * limit).limit(limit).lean(),
+      ]);
+    }
     return response.json({ items: events.map((event) => eventView(event)), pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
   } catch { return response.status(500).json({ message: "Could not load hackathons." }); }
 });
@@ -154,8 +164,8 @@ router.get("/:id/teams", async (request, response) => {
       const memberIds = Array.isArray(team.members) ? [...team.members] : [];
       if (team.leaderId && !memberIds.some((memberId) => String(memberId) === String(team.leaderId))) memberIds.unshift(team.leaderId);
       const students = memberIds.length ? await Student.find({ _id: { $in: memberIds } }).select("fullName skills").lean() : [];
-      const skillSet = new Set(students.flatMap((student) => normalizeSkills(student.skills)));
-      const missingSkills = (team.requiredSkills || []).filter((skill) => !skillSet.has(normalizeSkill(skill)));
+      const skillSet = new Set(students.flatMap((student) => normalizeSkills(student.skills).map(skillComparisonKey)));
+      const missingSkills = normalizeSkills(team.requiredSkills).filter((skill) => !skillSet.has(skillComparisonKey(skill)));
       const leader = students.find((student) => String(student._id) === String(team.leaderId));
       const status = team.status === "closed" ? "closed" : memberIds.length >= team.maxSize ? "full" : "open";
       return { id: String(team._id), name: team.name || team.projectName || "Hackathon team", leaderName: leader?.fullName || "Team leader", memberCount: memberIds.length, maxSize: team.maxSize, missingSkills, lookingForMembers: team.lookingForMembers, status };

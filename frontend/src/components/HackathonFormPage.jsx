@@ -1,23 +1,27 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "../auth/api";
 import { useAuth } from "../auth/useAuth";
+import { addUniqueSkill, normalizedSkillKey } from "../auth/profileSkills";
 import "./hackathons.css";
 
 const emptyForm = { title: "", organizerName: "", description: "", themes: [], requiredSkills: [], mode: "", location: "", startDate: "", endDate: "", registrationDeadline: "", teamSizeMin: "", teamSizeMax: "", registrationLink: "" };
-const skillAliases = { node: "node.js", nodejs: "node.js", "node.js": "node.js", reactjs: "react", react: "react", mongo: "mongodb", mongodb: "mongodb" };
-const keyFor = (value) => { const key = value.trim().toLowerCase().replace(/\s+/g, " "); return skillAliases[key] || key; };
+const keyFor = (value, isSkill) => isSkill ? normalizedSkillKey(value) : value.trim().toLowerCase();
 
 function ChipField({ label, value, onChange, error, className = "" }) {
   const [entry, setEntry] = useState("");
+  const isSkill = label === "Required skills";
   const add = (raw = entry) => {
     const display = raw.trim().replace(/\s+/g, " ");
-    if (display && !value.some((item) => keyFor(item) === keyFor(display))) onChange([...value, display]);
+    if (isSkill) {
+      const next = addUniqueSkill(value, display);
+      if (next !== value) onChange(next);
+    } else if (display && !value.some((item) => keyFor(item, false) === keyFor(display, false))) onChange([...value, display]);
     setEntry("");
   };
   return <div className={`hackathon-form-field ${className}`}>
     <label>{label}</label>
     <div className="hackathon-chip-entry"><input value={entry} onChange={(event) => setEntry(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); add(); } }} placeholder={`Type and press Enter`} aria-label={`Add ${label.toLowerCase()}`} /><button type="button" className="hackathon-action secondary small" onClick={() => add()} disabled={!entry.trim()}>Add</button></div>
-    <div className="event-chips">{value.map((item) => <span className={`event-chip ${label === "Themes" ? "theme-chip" : "skill-chip"}`} key={`${keyFor(item)}-${item}`}>{item}<button type="button" aria-label={`Remove ${item}`} onClick={() => onChange(value.filter((valueItem) => valueItem !== item))}>×</button></span>)}{!value.length && <span className="empty-chip-copy">No {label.toLowerCase()} added.</span>}</div>
+    <div className="event-chips">{value.map((item) => <span className={`event-chip ${label === "Themes" ? "theme-chip" : "skill-chip"}`} key={`${keyFor(item, isSkill)}-${item}`}>{item}<button type="button" aria-label={`Remove ${item}`} onClick={() => onChange(value.filter((valueItem) => valueItem !== item))}>×</button></span>)}{!value.length && <span className="empty-chip-copy">No {label.toLowerCase()} added.</span>}</div>
     {className.includes("ai-missing") && <small className="ai-check-hint">Please check</small>}
     {error && <small className="form-field-error">{error}</small>}
   </div>;

@@ -154,7 +154,7 @@ test("student submissions remain pending despite a client approval status", asyn
   assert.equal(data.hackathon.status, "pending");
   assert.equal(String(records.get(data.hackathon.id).createdBy), studentId);
   assert.equal(records.get(data.hackathon.id).reviewedBy, undefined);
-  assert.deepEqual(data.hackathon.requiredSkills, ["node.js", "react"]);
+  assert.deepEqual(data.hackathon.requiredSkills, ["Node.js", "React"]);
 });
 
 test("students cannot review or view the admin pending queue", async () => {
@@ -225,7 +225,7 @@ test("extract route validates a mocked AI result without calling a real provider
     const result = await call("/extract", { method: "POST", userId: studentId, body: { emailText: "Untrusted sample email text" } });
     assert.equal(result.status, 200);
     assert.equal(result.data.fields.title, "Extracted Event");
-    assert.deepEqual(result.data.fields.requiredSkills, ["node.js"]);
+    assert.deepEqual(result.data.fields.requiredSkills, ["Node.js"]);
     assert.equal(result.data.fields.startDate, "2031-02-01T00:00:00.000Z");
     assert.equal(records.size, 0);
   } finally {

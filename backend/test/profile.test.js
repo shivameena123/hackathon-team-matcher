@@ -87,7 +87,7 @@ test("cleans skill aliases and keeps the first display label", async () => {
   const response = await call("/api/profile", { method: "PUT", body: { name: "Profile Tester", skills: [" NodeJS ", "node", "Node.js", "ReactJS", "react"] } });
   const data = await response.json();
   assert.equal(response.status, 200);
-  assert.deepEqual(data.profile.skills, ["NodeJS", "ReactJS"]);
+  assert.deepEqual(data.profile.skills, ["Node.js", "React"]);
 });
 
 test("rejects invalid project links with a field-level error", async () => {
@@ -124,7 +124,7 @@ test("accepts valid projects and maps model fields to profile labels", async () 
   });
   const data = await response.json();
   assert.equal(response.status, 200);
-  assert.deepEqual(data.profile.projects[0].technologies, ["NodeJS"]);
+  assert.deepEqual(data.profile.projects[0].technologies, ["Node.js"]);
   assert.equal(data.profile.projects[0].myContribution, "Built the API");
   assert.equal(data.profile.projects[0].githubLink, "https://github.com/example/app");
   assert.equal(data.profile.projects[0].demoLink, "https://example.com/demo");

@@ -26,22 +26,11 @@ h1,h2,h3 { font-family: Archivo, Inter, sans-serif; }
 button { -webkit-tap-highlight-color: transparent; }
 button:focus-visible { outline: 3px solid #6f4fe8; outline-offset: 3px; }
 
-.site-navbar { position: sticky; top: 0; z-index: 10; border-bottom: 1px solid var(--ink); background: #fffdf8; }
-.navbar-inner { min-height: clamp(58px,4.9vw,92px); display: flex; align-items: center; justify-content: space-between; gap: 20px; }
-.site-brand { display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: clamp(17px,1.3vw,25px); font-weight: 800; text-decoration: none; white-space: nowrap; }
 .brand-mark { display: grid; width: clamp(31px,2.6vw,49px); height: clamp(31px,2.6vw,49px); place-items: center; border: 2px solid var(--ink); border-radius: 10px; background: var(--yellow); font-size: clamp(18px,1.5vw,28px); line-height: 1; }
-.product-nav-links,.account-actions { display: flex; align-items: center; gap: 13px; }
-.nav-item,.sign-in-button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; padding: 7px 5px; border: 0; border-radius: 5px; color: #44403c; background: transparent; font: inherit; font-size: clamp(12px,.95vw,18px); font-weight: 400; text-decoration: none; white-space: nowrap; transition: color .16s ease, text-decoration-color .16s ease; }
-.nav-item.active { color: var(--ink); font-weight: 800; text-decoration: underline; text-decoration-color: #ffd60a; text-decoration-thickness: 3px; text-underline-offset: 6px; }
-.nav-item:hover,.nav-item:focus-visible { color: #111111; text-decoration: underline; text-decoration-color: #a5f3fc; text-decoration-thickness: 3px; text-underline-offset: 6px; }
-.site-navbar a:focus-visible,.site-navbar button:focus-visible { outline: 2px solid #111111; outline-offset: 2px; }
-.account-actions { gap: 9px; }
-.account-actions .signup-button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; text-decoration: none; }
 .btn { border: 2px solid var(--ink); border-radius: 11px; color: var(--ink); font-family: inherit; font-size: clamp(12px,.95vw,18px); font-weight: 700; box-shadow: 4px 4px 0 var(--ink); transition: transform .12s ease, box-shadow .12s ease; }
 .btn:hover { transform: translate(-2px,-2px); box-shadow: 6px 6px 0 var(--ink); }
 .btn:active { transform: translate(3px,3px); box-shadow: none; }
 .btn-primary { --bs-btn-color: var(--ink); --bs-btn-bg: var(--yellow); --bs-btn-border-color: var(--ink); --bs-btn-hover-color: var(--ink); --bs-btn-hover-bg: #f5cd00; --bs-btn-hover-border-color: var(--ink); --bs-btn-active-color: var(--ink); --bs-btn-active-bg: #f5cd00; --bs-btn-active-border-color: var(--ink); }
-.signup-button { padding: 9px 16px; }
 .hero-secondary,.btn-light { color: var(--ink); background: var(--paper); }
 .hero-wrap { border-bottom: 1px solid var(--ink); background: var(--cream); }
 .hero-content { padding-top: clamp(62px,5.2vw,98px); padding-bottom: clamp(62px,5.2vw,98px); }
@@ -116,7 +105,6 @@ button:focus-visible { outline: 3px solid #6f4fe8; outline-offset: 3px; }
 .closing-actions .btn { padding: 7px 13px; white-space: nowrap; }
 .closing-actions .btn-dark { color: #fff; background: var(--ink); }
 .site-footer { padding: clamp(22px,2vw,38px) 0; background: #111; color: #fff; }
-.nav-user-name { max-width: 150px; overflow: hidden; text-overflow: ellipsis; font-size: clamp(11px,.95vw,17px); font-weight: 700; white-space: nowrap; }
 .auth-page { min-height: calc(100vh - 70px); display: grid; place-items: center; padding: 36px 16px; background: var(--cream); }
 .auth-card { width: min(100%, 470px); padding: clamp(24px,4vw,42px); border: 2px solid var(--ink); border-radius: 16px; background: #fff; box-shadow: 8px 8px 0 var(--ink); }
 .auth-brand { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 22px; font-family: Archivo, sans-serif; font-size: 24px; font-weight: 800; }
@@ -148,14 +136,6 @@ button:focus-visible { outline: 3px solid #6f4fe8; outline-offset: 3px; }
 }
 
 @media(max-width:767px) {
-  .navbar-inner { min-height: 47px; flex-wrap: wrap; gap: 5px 12px; padding-top: 7px; padding-bottom: 7px; }
-  .site-brand { font-size: 12px; }
-  .brand-mark { width: 23px; height: 23px; }
-  .account-actions { order: 2; width: 100%; max-width: 100%; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
-  .product-nav-links { order: 3; width: 100%; justify-content: space-between; gap: 6px; border-top: 1px solid #ddd; padding-top: 5px; }
-  .nav-item,.sign-in-button { min-height: 44px; font-size: 12px; }
-  .account-actions { margin-left: auto; }
-  .signup-button { padding: 5px 9px; }
   .hero-content { padding-top: 34px; padding-bottom: 38px; }
   .hero-title { font-size: clamp(34px,9vw,44px); }
   .hero-copy { font-size: 11px; }
@@ -172,6 +152,4 @@ button:focus-visible { outline: 3px solid #6f4fe8; outline-offset: 3px; }
 }
 
 @media(min-width:768px) and (max-width:1050px) {
-  .navbar-inner { flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px; }
-  .product-nav-links { order: 3; width: 100%; justify-content: center; }
 }

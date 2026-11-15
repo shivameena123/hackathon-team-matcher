@@ -3,7 +3,7 @@ import Hackathon from "../models/Hackathon.js";
 import Student from "../models/Student.js";
 import Team from "../models/Team.js";
 import { requireAuth } from "../middleware/auth.js";
-import { cleanSkillLabels, normalizeSkill, normalizeSkills } from "../utils/skills.js";
+import { cleanSkillLabels, normalizeSkills, skillComparisonKey } from "../utils/skills.js";
 
 const router = Router();
 const validId = (id) => /^[a-f\d]{24}$/i.test(String(id || ""));
@@ -17,10 +17,10 @@ const membersFor = (team) => {
 const teamStatus = (team) => team.status === "closed" ? "closed" : membersFor(team).length >= team.maxSize ? "full" : "open";
 
 function coverageFor(team, students) {
-  const required = team.requiredSkills || [];
-  const availableKeys = new Set(students.flatMap((student) => normalizeSkills(student.skills)));
-  const available = required.filter((skill) => availableKeys.has(normalizeSkill(skill)));
-  return { required, available, missing: required.filter((skill) => !availableKeys.has(normalizeSkill(skill))) };
+  const required = normalizeSkills(team.requiredSkills);
+  const availableKeys = new Set(students.flatMap((student) => normalizeSkills(student.skills).map(skillComparisonKey)));
+  const available = required.filter((skill) => availableKeys.has(skillComparisonKey(skill)));
+  return { required, available, missing: required.filter((skill) => !availableKeys.has(skillComparisonKey(skill))) };
 }
 
 async function getMembers(team) {
@@ -39,11 +39,11 @@ async function teamDetail(team) {
   return {
     team: {
       id: String(team._id), name: team.name || team.projectName || "Hackathon team",
-      projectDescription: team.projectDescription || "", requiredSkills: team.requiredSkills || [],
+      projectDescription: team.projectDescription || "", requiredSkills: normalizeSkills(team.requiredSkills),
       maxSize: team.maxSize, memberCount: members.length, lookingForMembers: team.lookingForMembers,
       status: teamStatus(team), createdAt: team.createdAt,
       leader: leader ? { id: String(leader._id), fullName: leader.fullName, year: leader.year } : null,
-      members: members.map(({ _id, fullName, year, skills, availability }) => ({ id: String(_id), fullName, year, skills: skills || [], availability })),
+      members: members.map(({ _id, fullName, year, skills, availability }) => ({ id: String(_id), fullName, year, skills: normalizeSkills(skills), availability })),
       hackathon: hackathon ? { id: String(hackathon._id), title: hackathon.name, startDate: hackathon.startDate, endDate: hackathon.endDate, mode: hackathon.mode } : null,
       skillCoverage: coverageFor(team, members),
     },

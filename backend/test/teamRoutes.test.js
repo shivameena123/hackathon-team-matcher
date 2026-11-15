@@ -69,7 +69,7 @@ test("creates a team with the signed-in student as leader and cleans duplicate s
   assert.equal(response.status, 201);
   assert.equal(data.team.leader.id, userId);
   assert.deepEqual(data.team.members.map((member) => member.id), [userId]);
-  assert.deepEqual(data.team.requiredSkills, ["ReactJS", "NodeJS", "Mongo"]);
+  assert.deepEqual(data.team.requiredSkills, ["React", "Node.js", "MongoDB"]);
   assert.equal(data.team.status, "open");
 });
 
@@ -87,14 +87,20 @@ test("only allows approved, not-ended hackathons and enforces event team size", 
 });
 
 test("team detail computes alias-aware coverage and never returns member emails", async () => {
-  const created = await post("/api/teams", { ...validBody, requiredSkills: ["React", "Node.js", "MongoDB", "Python"] });
-  assert.equal(created.status, 201);
-  const record = [...teams.values()][0]; record.members.push(otherId);
-  const response = await fetch(`${url}/api/teams/${teamId}`, { headers: { authorization: `Bearer ${token()}` } });
-  const { team } = await response.json();
-  assert.deepEqual(team.skillCoverage.available, ["React", "Node.js", "MongoDB"]);
-  assert.deepEqual(team.skillCoverage.missing, ["Python"]);
-  assert.ok(team.members.every((member) => !("email" in member)));
+  user.skills = ["NodeJS"];
+  try {
+    const created = await post("/api/teams", { ...validBody, requiredSkills: ["node js", "react"] });
+    assert.equal(created.status, 201);
+    const record = [...teams.values()][0]; record.members.push(otherId);
+    const response = await fetch(`${url}/api/teams/${teamId}`, { headers: { authorization: `Bearer ${token()}` } });
+    const { team } = await response.json();
+    assert.deepEqual(team.skillCoverage.required, ["Node.js", "React"]);
+    assert.deepEqual(team.skillCoverage.available, ["Node.js"]);
+    assert.deepEqual(team.skillCoverage.missing, ["React"]);
+    assert.equal(team.skillCoverage.available.length, 1);
+    assert.equal(team.skillCoverage.required.length, 2);
+    assert.ok(team.members.every((member) => !("email" in member)));
+  } finally { user.skills = ["ReactJS", "NodeJS"]; }
 });
 
 test("only the leader can edit or delete, and a team with extra members cannot be deleted", async () => {
