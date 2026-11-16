@@ -5,6 +5,7 @@ import Student from "../src/models/Student.js";
 import Hackathon from "../src/models/Hackathon.js";
 import Team from "../src/models/Team.js";
 import Invitation from "../src/models/Invitation.js";
+import JoinRequest from "../src/models/JoinRequest.js";
 
 const objectId = () => new mongoose.Types.ObjectId();
 const validHackathon = () => new Hackathon({
@@ -84,4 +85,19 @@ test("Invitation has the requested fields and three indexes", () => {
   assert.deepEqual(pendingIndex[1].partialFilterExpression, { status: "pending" });
   assert.ok(Invitation.schema.indexes().some(([keys]) => keys.invitedStudentId === 1 && keys.status === 1));
   assert.ok(Invitation.schema.indexes().some(([keys]) => keys.teamId === 1 && keys.status === 1));
+});
+
+test("JoinRequest has expiry defaults and a pending-only unique index", () => {
+  const joinRequest = new JoinRequest({ teamId: objectId(), eventId: objectId(), studentId: objectId() });
+  assert.equal(joinRequest.status, "pending");
+  assert.ok(joinRequest.expiresAt instanceof Date);
+  assert.ok(joinRequest.expiresAt.getTime() > Date.now());
+  assert.equal(JoinRequest.schema.path("message").options.maxlength, 300);
+  const pendingIndex = JoinRequest.schema.indexes().find(([keys, options]) =>
+    keys.teamId === 1 && keys.studentId === 1 && options.unique,
+  );
+  assert.ok(pendingIndex);
+  assert.deepEqual(pendingIndex[1].partialFilterExpression, { status: "pending" });
+  assert.ok(JoinRequest.schema.indexes().some(([keys]) => keys.studentId === 1 && keys.status === 1));
+  assert.ok(JoinRequest.schema.indexes().some(([keys]) => keys.teamId === 1 && keys.status === 1));
 });

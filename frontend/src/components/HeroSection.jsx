@@ -11,7 +11,7 @@ function HeroSection() {
             <p className="hero-copy mb-4">Create a profile, pick an event and get ranked teammate suggestions with a clear reason for every match. Then plan the work on one shared task board.</p>
             <div className="hero-actions">
               <Link className="btn btn-primary btn-lg px-4" to="/teams/new">Create a team</Link>
-              <Link className="btn hero-secondary btn-lg px-4" to="/teams/mine">Find a team</Link>
+              <Link className="btn hero-secondary btn-lg px-4" to="/teams/find">Find a team</Link>
             </div>
           </div>
           <div className="col-lg-6">

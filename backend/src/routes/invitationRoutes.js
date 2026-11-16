@@ -7,6 +7,8 @@ import Hackathon from "../models/Hackathon.js";
 import { requireAuth } from "../middleware/auth.js";
 import { collectTakenStudentIds, findMissingSkills, membersForMatching } from "../services/matchingService.js";
 import { normalizeSkills, skillComparisonKey } from "../utils/skills.js";
+import { joinTeam } from "../services/teamMembership.js";
+import { logRouteError } from "../utils/routeErrors.js";
 
 const router = Router();
 const idPattern = /^[a-f\d]{24}$/i;
@@ -50,6 +52,7 @@ router.post("/teams/:id/invitations", requireAuth, inviteLimiter, async (request
     return response.status(201).json({ invitation: { ...safeInvitation(invitation, student), message: invitation.message || "", team: { id: String(team._id), name: teamName(team) } } });
   } catch (error) {
     if (error?.code === 11000) return response.status(409).json({ message: "A pending invitation already exists for this student." });
+    logRouteError("POST /api/teams/:id/invitations", error);
     return response.status(500).json({ message: "Could not send this invitation." });
   }
 });
@@ -64,14 +67,14 @@ router.get("/teams/:id/invitations", requireAuth, readLimiter, async (request, r
     const ids = invitations.map((invite) => invite.invitedStudentId);
     const students = await Student.find({ _id: { $in: ids } }).select("fullName year branch").lean();
     return response.json({ items: invitations.map((invite) => safeInvitation(invite, students.find((student) => sameId(student._id, invite.invitedStudentId)))) });
-  } catch { return response.status(500).json({ message: "Could not load sent invitations." }); }
+  } catch (error) { logRouteError("GET /api/teams/:id/invitations", error); return response.status(500).json({ message: "Could not load sent invitations." }); }
 });
 
 router.get("/invitations/received/count", requireAuth, readLimiter, async (request, response) => {
   try {
     const pending = await Invitation.countDocuments({ invitedStudentId: request.user._id, status: "pending", expiresAt: { $gt: new Date() } });
     return response.json({ pending });
-  } catch { return response.status(500).json({ message: "Could not load your invitation count." }); }
+  } catch (error) { logRouteError("GET /api/invitations/received/count", error); return response.status(500).json({ message: "Could not load your invitation count." }); }
 });
 
 router.get("/invitations/received", requireAuth, readLimiter, async (request, response) => {
@@ -108,7 +111,7 @@ router.get("/invitations/received", requireAuth, readLimiter, async (request, re
     });
     items.sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending") || new Date(b.createdAt) - new Date(a.createdAt));
     return response.json({ items });
-  } catch { return response.status(500).json({ message: "Could not load your invitations." }); }
+  } catch (error) { logRouteError("GET /api/invitations/received", error); return response.status(500).json({ message: "Could not load your invitations." }); }
 });
 
 function teamMemberIdsFor(team, students) {
@@ -139,43 +142,18 @@ async function respondToInvitation(request, response, action) {
     const team = await Team.findById(invitation.teamId).lean();
     if (!team || team.status !== "recruiting" || memberIds(team).length >= Number(team.maxSize || 4)) return response.status(400).json({ message: "This team is full or closed." });
     if (!(await currentEligibility(team, invitation.invitedStudentId))) return response.status(400).json({ message: "You are already in another team for this event." });
-    const student = await Student.findById(invitation.invitedStudentId).select("_id").lean();
-    if (!student) return response.status(400).json({ message: "This student account is no longer available." });
-    // The capacity test and member addition happen in one MongoDB update. Keep this as a
-    // classic update document (not an aggregation pipeline) for compatibility with local MongoDB.
-    const joined = await Team.findOneAndUpdate(
-      { _id: team._id, status: "recruiting", members: { $ne: student._id }, $expr: { $lt: [{ $size: { $setUnion: [{ $ifNull: ["$members", []] }, ["$leaderId"]] } }, "$maxSize"] } },
-      { $addToSet: { members: { $each: [team.leaderId, student._id] } } },
-      { new: true },
-    ).lean();
-    if (!joined) return response.status(400).json({ message: "This team is full or closed." });
+    const student = await Student.findById(invitation.invitedStudentId).select("_id availability role").lean();
+    if (!student || student.availability !== "available" || student.role === "admin") return response.status(400).json({ message: "This student account is no longer eligible to join." });
     let accepted;
-    try {
-      accepted = await Invitation.findOneAndUpdate({ _id: invitation._id, status: "pending", expiresAt: { $gt: now } }, { $set: { status: "accepted", respondedAt: now } }, { new: true }).lean();
-    } catch (error) {
-      await Team.updateOne({ _id: team._id }, { $pull: { members: student._id } }).catch(() => {});
-      await Team.updateOne({ _id: team._id, status: "full", $expr: { $lt: [{ $size: { $ifNull: ["$members", []] } }, "$maxSize"] } }, { $set: { status: "recruiting", lookingForMembers: true } }).catch(() => {});
-      if (error?.code === 11000) return response.status(400).json({ message: "You are already in another team for this event." });
-      throw error;
-    }
-    if (!accepted) {
-      await Team.updateOne({ _id: team._id }, { $pull: { members: student._id } });
-      await Team.updateOne({ _id: team._id, status: "full", $expr: { $lt: [{ $size: { $ifNull: ["$members", []] } }, "$maxSize"] } }, { $set: { status: "recruiting", lookingForMembers: true } });
-      return response.status(400).json({ message: "This invitation is no longer pending." });
-    }
-    const becameFull = memberIds(joined).length >= Number(joined.maxSize);
-    let cleanupWarning = false;
-    if (becameFull) {
-      try {
-        await Team.updateOne({ _id: team._id, status: "recruiting", $expr: { $gte: [{ $size: { $ifNull: ["$members", []] } }, "$maxSize"] } }, { $set: { status: "full", lookingForMembers: false } });
-      } catch { cleanupWarning = true; }
-    }
-    try {
-      await Invitation.updateMany({ _id: { $ne: invitation._id }, invitedStudentId: student._id, eventId: invitation.eventId, status: "pending" }, { $set: { status: "cancelled", respondedAt: now } });
-      if (becameFull) await Invitation.updateMany({ _id: { $ne: invitation._id }, teamId: team._id, status: "pending" }, { $set: { status: "cancelled", respondedAt: now } });
-    } catch { cleanupWarning = true; }
-    return response.json({ invitation: { id: String(accepted._id), status: "accepted", respondedAt: asDate(accepted.respondedAt) }, teamId: String(team._id), teamFull: becameFull, ...(cleanupWarning ? { cleanupWarning: "Some other pending invitations could not be cancelled." } : {}) });
-  } catch (error) { return response.status(500).json({ message: error?.code === 11000 ? "You are already in another team for this event." : "Could not update this invitation." }); }
+    const result = await joinTeam({
+      team, studentId: student._id, invitationId: invitation._id,
+      finalize: async () => {
+        accepted = await Invitation.findOneAndUpdate({ _id: invitation._id, status: "pending", expiresAt: { $gt: now } }, { $set: { status: "accepted", respondedAt: now } }, { new: true }).lean();
+        return accepted;
+      },
+    });
+    return response.json({ invitation: { id: String(accepted._id), status: "accepted", respondedAt: asDate(accepted.respondedAt) }, teamId: String(team._id), teamFull: result.becameFull, ...(result.cleanupWarning ? { cleanupWarning: "Some other pending invitations could not be cancelled." } : {}) });
+  } catch (error) { if (!error?.status && error?.code !== 11000) logRouteError("POST /api/invitations/:id/accept", error); return response.status(error?.status || (error?.code === 11000 ? 400 : 500)).json({ message: error?.status ? error.message : error?.code === 11000 ? "You are already in another team for this event." : "Could not update this invitation." }); }
 }
 
 router.post("/invitations/:id/accept", requireAuth, readLimiter, (request, response) => respondToInvitation(request, response, "accept"));

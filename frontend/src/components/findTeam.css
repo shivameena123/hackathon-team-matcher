@@ -1,0 +1,34 @@
+.find-team-page { min-height: calc(100vh - 76px); padding: 34px 20px 64px; background: #fffbf0; }
+.find-team-inner { width: min(100%,1120px); margin: 0 auto; }
+.find-team-inner > h1 { margin: 5px 0 8px; color: #111; font: 800 clamp(30px,4vw,46px)/1.08 Archivo,Inter,sans-serif; }
+.find-team-intro { margin: 0 0 22px; color: #44403c; }
+.find-team-filters { display: grid; grid-template-columns: minmax(180px,1fr) minmax(160px,.8fr) minmax(220px,1.2fr) auto; align-items: end; gap: 12px; margin-bottom: 22px; padding: 16px; border: 2px solid #111; border-radius: 14px; background: #fff; box-shadow: 4px 4px 0 #111; }
+.find-team-filters label { display: grid; gap: 6px; color: #111; font-size: 13px; font-weight: 750; }
+.find-team-filters input,.find-team-filters select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; border: 2px solid #111; border-radius: 8px; color: #111; background: #fff; font: 14px Inter,Arial,sans-serif; }
+.find-team-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,320px),1fr)); gap: 16px; }
+.find-team-card,.find-team-empty { min-width: 0; padding: 17px; border: 2px solid #111; border-radius: 14px; background: #fff; box-shadow: 4px 4px 0 #111; }
+.find-team-card { display: flex; flex-direction: column; gap: 9px; }
+.find-team-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 9px; }
+.find-team-card-head h2 { margin: 2px 0 0; color: #111; font: 800 21px/1.2 Archivo,Inter,sans-serif; overflow-wrap: anywhere; }
+.find-fit-badge { flex: 0 0 auto; padding: 6px 9px; border: 2px solid #111; border-radius: 999px; background: #ffd60a; color: #111; font-size: 12px; font-weight: 850; }
+.find-project-description,.find-team-leader,.find-team-size { margin: 0; color: #292524; line-height: 1.45; }
+.find-team-leader,.find-team-size { font-size: 13px; font-weight: 650; }
+.find-chip-group { display: grid; gap: 6px; }
+.find-chip-group > strong { font-size: 13px; }
+.find-no-skills,.find-muted { color: #57534e; font-size: 13px; }
+.find-request-button { width: 100%; margin-top: auto; }
+.find-team-more { display: flex; justify-content: center; margin-top: 22px; }
+.find-team-error,.find-team-state { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin: 12px 0; padding: 12px; border: 2px solid #111; border-radius: 10px; background: #fecaca; color: #7f1d1d; font-weight: 750; }
+.find-team-empty h2 { margin: 0 0 7px; font: 800 22px Archivo,Inter,sans-serif; }
+.find-team-empty p { margin: 0; color: #44403c; }
+.join-dialog-backdrop { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; overflow-y: auto; padding: 18px; background: rgb(17 17 17 / 58%); }
+.join-dialog { width: min(100%,520px); padding: 20px; border: 2px solid #111; border-radius: 14px; background: #fff; box-shadow: 7px 7px 0 #111; }
+.join-dialog-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.join-dialog h2 { margin: 3px 0 0; overflow-wrap: anywhere; font: 800 23px/1.2 Archivo,Inter,sans-serif; }
+.join-dialog label { display: block; margin-bottom: 6px; font-weight: 750; }
+.join-dialog textarea { box-sizing: border-box; width: 100%; padding: 10px; border: 2px solid #111; border-radius: 8px; background: #fffbf0; color: #111; font: 15px/1.45 Inter,Arial,sans-serif; }
+.join-dialog-meta { display: flex; justify-content: space-between; gap: 10px; margin-top: 5px; color: #44403c; font-size: 12px; }
+.join-dialog-meta [role=alert] { color: #7f1d1d; font-weight: 750; }
+.join-dialog-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 18px; }
+@media(max-width:760px) { .find-team-page { padding: 24px 14px 44px; } .find-team-filters { grid-template-columns: 1fr 1fr; } .find-team-search { grid-column: 1/-1; } .find-team-filters > button { grid-column: 1/-1; } }
+@media(max-width:450px) { .find-team-filters { grid-template-columns: 1fr; } .find-team-search,.find-team-filters > button { grid-column: auto; } .find-team-card { padding: 14px; } }

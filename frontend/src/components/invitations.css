@@ -22,4 +22,7 @@
 .invitation-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: #fecaca; color: #7f1d1d; font-weight: 700; }
 .invitation-empty h2 { margin-top: 0; font-family: Archivo,Inter,sans-serif; }
 .invitation-empty p { margin-bottom: 0; color: #44403c; }
+.invitation-tabs { display: flex; gap: 8px; margin: 18px 0; border-bottom: 2px solid #111; }
+.invitation-tabs button { min-height: 44px; padding: 8px 14px; border: 2px solid #111; border-bottom: 0; border-radius: 9px 9px 0 0; background: #fff; color: #292524; font: 750 14px Inter,Arial,sans-serif; }
+.invitation-tabs button.active { background: #ffd60a; color: #111; }
 @media(max-width:600px) { .invitations-page { padding: 24px 14px 44px; } .invitation-card { padding: 14px; } .invitation-card-head h2 { font-size: 19px; } .invitation-card-foot { align-items: flex-start; flex-direction: column; } }

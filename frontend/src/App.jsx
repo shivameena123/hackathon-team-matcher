@@ -13,6 +13,7 @@ import HackathonFormPage from "./components/HackathonFormPage";
 import MySubmissionsPage from "./components/MySubmissionsPage";
 import PendingHackathonsPage from "./components/PendingHackathonsPage";
 import InvitationsPage from "./components/InvitationsPage";
+import FindTeamPage from "./components/FindTeamPage";
 import { CreateTeamPage, FindTeammatesPage, HackathonTeamsPage, MyTeamsPage, TeamDetailPage } from "./components/TeamPages";
 import { AuthProvider } from "./auth/AuthContext";
 import { useAuth } from "./auth/useAuth";
@@ -58,6 +59,7 @@ function AppContent() {
   const findTeammatesMatch = location.pathname.match(/^\/teams\/([a-f\d]{24})\/find-teammates$/i);
   const teamDetailMatch = location.pathname.match(/^\/teams\/([a-f\d]{24})$/i);
   if (location.pathname === "/teams/new") return <ProtectedRoute navigate={navigate}>{appNavbar}<CreateTeamPage navigate={navigate} eventId={new URLSearchParams(location.search).get("eventId") || ""} /></ProtectedRoute>;
+  if (location.pathname === "/teams/find") return <ProtectedRoute navigate={navigate}>{appNavbar}<FindTeamPage /></ProtectedRoute>;
   if (location.pathname === "/teams/mine") return <ProtectedRoute navigate={navigate}>{appNavbar}<MyTeamsPage navigate={navigate} /></ProtectedRoute>;
   if (location.pathname === "/invitations") return <ProtectedRoute navigate={navigate}>{appNavbar}<InvitationsPage /></ProtectedRoute>;
   if (findTeammatesMatch) return <ProtectedRoute navigate={navigate}>{appNavbar}<FindTeammatesPage id={findTeammatesMatch[1]} navigate={navigate} /></ProtectedRoute>;

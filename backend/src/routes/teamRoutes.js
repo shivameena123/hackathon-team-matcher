@@ -52,7 +52,7 @@ function coverageFor(team, students) {
 async function getMembers(team) {
   const studentIds = membersFor(team);
   if (!studentIds.length) return [];
-  return Student.find({ _id: { $in: studentIds } }).select("fullName year skills availability email").lean();
+  return Student.find({ _id: { $in: studentIds } }).select("fullName year branch skills availability email").lean();
 }
 
 async function teamDetail(team, includeMemberEmails = false) {
@@ -69,7 +69,7 @@ async function teamDetail(team, includeMemberEmails = false) {
       maxSize: team.maxSize, memberCount: members.length, lookingForMembers: team.lookingForMembers,
       status: teamStatus(team), createdAt: team.createdAt,
       leader: leader ? { id: String(leader._id), fullName: leader.fullName, year: leader.year } : null,
-      members: members.map(({ _id, fullName, year, skills, availability, email }) => ({ id: String(_id), fullName, year, skills: normalizeSkills(skills), availability, ...(includeMemberEmails ? { email } : {}) })),
+      members: members.map(({ _id, fullName, year, branch, skills, availability, email }) => ({ id: String(_id), fullName, year, branch: branch || "", skills: normalizeSkills(skills), availability, ...(includeMemberEmails ? { email } : {}) })),
       hackathon: hackathon ? { id: String(hackathon._id), title: hackathon.name, startDate: hackathon.startDate, endDate: hackathon.endDate, mode: hackathon.mode } : null,
       skillCoverage: coverageFor(team, members),
     },

@@ -252,3 +252,10 @@
 .sent-invitation-row > div { min-width: 0; flex: 1; }
 .sent-invitation-row p { margin: 4px 0 0; color: #44403c; font-size: 13px; }
 .sent-invitation-row .hackathon-action { min-height: 40px; }
+.join-requests-section { margin-top: 20px; }
+.join-request-row > div:first-child { min-width: 0; }
+.join-request-message { margin-top: 8px !important; padding: 8px 10px; border-left: 3px solid #a5f3fc; background: #ecfeff; color: #1c1917 !important; overflow-wrap: anywhere; }
+.join-request-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.join-request-actions .hackathon-action { min-height: 44px; }
+.team-member-row > .hackathon-action { flex: 0 0 auto; min-height: 44px; }
+.team-detail-heading-actions { flex-wrap: wrap; }

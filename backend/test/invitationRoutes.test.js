@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import express from "express";
 import jwt from "jsonwebtoken";
 import Invitation from "../src/models/Invitation.js";
+import JoinRequest from "../src/models/JoinRequest.js";
 import Team from "../src/models/Team.js";
 import Student from "../src/models/Student.js";
 import Hackathon from "../src/models/Hackathon.js";
@@ -47,6 +48,7 @@ before(() => {
     invitationExists: Invitation.exists, invitationCountDocuments: Invitation.countDocuments, invitationCreate: Invitation.create,
     invitationFind: Invitation.find, invitationFindById: Invitation.findById, invitationFindOneAndUpdate: Invitation.findOneAndUpdate,
     invitationUpdateMany: Invitation.updateMany, invitationUpdateOne: Invitation.updateOne,
+    joinRequestUpdateMany: JoinRequest.updateMany,
   };
   Student.findById = (id) => query(students.find((student) => String(student._id) === String(id)) || null);
   Student.find = (filter) => query(students.filter((student) => filter._id?.$in?.some((id) => String(id) === String(student._id))));
@@ -93,6 +95,7 @@ before(() => {
     }
     return { modifiedCount };
   };
+  JoinRequest.updateMany = async () => ({ modifiedCount: 0 });
 });
 
 after(() => {
@@ -101,6 +104,7 @@ after(() => {
   Object.assign(Team, { findById: originals.teamFindById, find: originals.teamFind, findOneAndUpdate: originals.teamFindOneAndUpdate, updateOne: originals.teamUpdateOne });
   Hackathon.find = originals.hackathonFind;
   Object.assign(Invitation, { exists: originals.invitationExists, countDocuments: originals.invitationCountDocuments, create: originals.invitationCreate, find: originals.invitationFind, findById: originals.invitationFindById, findOneAndUpdate: originals.invitationFindOneAndUpdate, updateMany: originals.invitationUpdateMany, updateOne: originals.invitationUpdateOne });
+  JoinRequest.updateMany = originals.joinRequestUpdateMany;
 });
 beforeEach(() => {
   team = { _id: teamId, eventId, leaderId, members: [leaderId], maxSize: 3, status: "recruiting", lookingForMembers: true, name: "Build Crew", requiredSkills: ["Node.js", "MongoDB"], projectDescription: "A campus tool" };

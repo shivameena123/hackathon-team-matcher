@@ -15,6 +15,8 @@ function isTeamsPage(pathname) { return pathname.startsWith("/teams/"); }
 function menuItemIsActive(key, pathname) {
   if (key === "profile") return isProfilePage(pathname);
   if (key === "teams") return isTeamsPage(pathname);
+  if (key === "find-team") return pathname === "/teams/find";
+  if (key === "join-requests") return pathname === "/teams/mine";
   if (key === "submissions") return pathname === "/hackathons/mine";
   if (key === "add-hackathon") return pathname === "/hackathons/new";
   if (key === "pending") return pathname === "/admin/hackathons/pending";
@@ -27,6 +29,7 @@ function Navbar({ user, logout }) {
   const [profileOpenKey, setProfileOpenKey] = useState(null);
   const [mobileOpenKey, setMobileOpenKey] = useState(null);
   const [pendingInvitations, setPendingInvitations] = useState(0);
+  const [pendingJoinRequests, setPendingJoinRequests] = useState(0);
   const profileOpen = profileOpenKey === location.key;
   const mobileOpen = mobileOpenKey === location.key;
   const profileWrapRef = useRef(null);
@@ -44,9 +47,20 @@ function Navbar({ user, logout }) {
     return () => { active = false; window.removeEventListener("hackmatch:invitations-updated", loadCount); };
   }, [user]);
 
+  useEffect(() => {
+    if (!user) return undefined;
+    let active = true;
+    const loadCount = () => apiRequest("/api/join-requests/received/count").then(({ pending }) => { if (active) setPendingJoinRequests(Number(pending) || 0); }).catch(() => {});
+    loadCount();
+    window.addEventListener("hackmatch:join-requests-updated", loadCount);
+    return () => { active = false; window.removeEventListener("hackmatch:join-requests-updated", loadCount); };
+  }, [user]);
+
   const accountItems = user ? [
     { key: "profile", label: "My Profile", to: "/profile" },
+    { key: "find-team", label: "Find a team", to: "/teams/find" },
     { key: "teams", label: "My Teams", to: "/teams/mine" },
+    ...(pendingJoinRequests > 0 ? [{ key: "join-requests", label: "Join requests", to: "/teams/mine", count: pendingJoinRequests }] : []),
     { key: "invitations", label: "Invitations", to: "/invitations", count: user ? pendingInvitations : 0 },
     { key: "submissions", label: "My Submissions", to: "/hackathons/mine" },
     { key: "add-hackathon", label: "Add Hackathon", to: "/hackathons/new" },

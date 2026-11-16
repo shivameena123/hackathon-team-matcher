@@ -16,7 +16,7 @@ function TeamOptions() {
       title: "Find a team",
       description: "Looking to join a project? Share your skills and discover teams that need what you bring.",
       action: "Find a team",
-      target: "/teams/mine",
+      target: "/teams/find",
     },
   ];
 
