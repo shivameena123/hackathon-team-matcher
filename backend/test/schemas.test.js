@@ -71,10 +71,17 @@ test("Team defaults its member list to the leader and sets the planned size", as
   assert.ok(team.members.some((memberId) => memberId.equals(leaderId)));
 });
 
-test("Invitation has the requested pending-only unique index", () => {
+test("Invitation has the requested fields and three indexes", () => {
+  const invite = new Invitation({ teamId: objectId(), eventId: objectId(), invitedStudentId: objectId(), invitedById: objectId() });
+  assert.equal(invite.status, "pending");
+  assert.ok(invite.expiresAt instanceof Date);
+  assert.ok(invite.expiresAt.getTime() > Date.now());
+  assert.equal(Invitation.schema.path("message").options.maxlength, 300);
   const pendingIndex = Invitation.schema.indexes().find(([keys, options]) =>
-    keys.team === 1 && keys.to === 1 && options.unique,
+    keys.teamId === 1 && keys.invitedStudentId === 1 && options.unique,
   );
   assert.ok(pendingIndex);
   assert.deepEqual(pendingIndex[1].partialFilterExpression, { status: "pending" });
+  assert.ok(Invitation.schema.indexes().some(([keys]) => keys.invitedStudentId === 1 && keys.status === 1));
+  assert.ok(Invitation.schema.indexes().some(([keys]) => keys.teamId === 1 && keys.status === 1));
 });

@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+
 function HeroSection() {
   return (
     <section className="hero-wrap" aria-labelledby="hero-title">
@@ -8,8 +10,8 @@ function HeroSection() {
             <h1 id="hero-title" className="hero-title fw-bold mb-4">Find the<br />teammates your<br />hackathon team is<br />missing.</h1>
             <p className="hero-copy mb-4">Create a profile, pick an event and get ranked teammate suggestions with a clear reason for every match. Then plan the work on one shared task board.</p>
             <div className="hero-actions">
-              <a className="btn btn-primary btn-lg px-4" href="#create-team">Create a team</a>
-              <a className="btn hero-secondary btn-lg px-4" href="#find-team">Find a team</a>
+              <Link className="btn btn-primary btn-lg px-4" to="/teams/new">Create a team</Link>
+              <Link className="btn hero-secondary btn-lg px-4" to="/teams/mine">Find a team</Link>
             </div>
           </div>
           <div className="col-lg-6">

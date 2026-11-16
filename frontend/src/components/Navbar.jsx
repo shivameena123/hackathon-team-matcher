@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
+import { apiRequest } from "../auth/api";
 import "./Navbar.css";
 
 const publicLinks = [
@@ -17,6 +18,7 @@ function menuItemIsActive(key, pathname) {
   if (key === "submissions") return pathname === "/hackathons/mine";
   if (key === "add-hackathon") return pathname === "/hackathons/new";
   if (key === "pending") return pathname === "/admin/hackathons/pending";
+  if (key === "invitations") return pathname === "/invitations";
   return false;
 }
 
@@ -24,6 +26,7 @@ function Navbar({ user, logout }) {
   const location = useLocation();
   const [profileOpenKey, setProfileOpenKey] = useState(null);
   const [mobileOpenKey, setMobileOpenKey] = useState(null);
+  const [pendingInvitations, setPendingInvitations] = useState(0);
   const profileOpen = profileOpenKey === location.key;
   const mobileOpen = mobileOpenKey === location.key;
   const profileWrapRef = useRef(null);
@@ -32,9 +35,19 @@ function Navbar({ user, logout }) {
   const mobilePanelRef = useRef(null);
   const mobileButtonRef = useRef(null);
 
+  useEffect(() => {
+    if (!user) return undefined;
+    let active = true;
+    const loadCount = () => apiRequest("/api/invitations/received/count").then(({ pending }) => { if (active) setPendingInvitations(Number(pending) || 0); }).catch(() => {});
+    loadCount();
+    window.addEventListener("hackmatch:invitations-updated", loadCount);
+    return () => { active = false; window.removeEventListener("hackmatch:invitations-updated", loadCount); };
+  }, [user]);
+
   const accountItems = user ? [
     { key: "profile", label: "My Profile", to: "/profile" },
     { key: "teams", label: "My Teams", to: "/teams/mine" },
+    { key: "invitations", label: "Invitations", to: "/invitations", count: user ? pendingInvitations : 0 },
     { key: "submissions", label: "My Submissions", to: "/hackathons/mine" },
     { key: "add-hackathon", label: "Add Hackathon", to: "/hackathons/new" },
     ...(user.role === "admin" ? [{ key: "pending", label: "Pending Hackathons", to: "/admin/hackathons/pending" }] : []),
@@ -128,7 +141,7 @@ function Navbar({ user, logout }) {
           className={`${mobile ? "mobile-account-link" : "profile-menu-item"}${active ? " active" : ""}`}
           aria-current={active ? "page" : undefined}
           onClick={() => { if (mobile) { setMobileOpenKey(null); requestAnimationFrame(() => mobileButtonRef.current?.focus()); } else { setProfileOpenKey(null); requestAnimationFrame(() => profileButtonRef.current?.focus()); } }}
-        >{item.label}</NavLink>;
+        >{item.label}{item.count > 0 && <span className="profile-menu-count" aria-label={`${item.count} pending`}>{item.count}</span>}</NavLink>;
       })}
     </>;
   }

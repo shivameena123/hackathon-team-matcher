@@ -1,4 +1,8 @@
+import { Link } from "react-router-dom";
+import { useAuth } from "../auth/useAuth";
+
 function ClosingCta() {
+  const { user } = useAuth();
   return (
     <section className="container closing-cta" aria-labelledby="closing-title">
       <div className="closing-mark" aria-hidden="true">↗</div>
@@ -8,8 +12,10 @@ function ClosingCta() {
         <p>Register, complete your profile and start finding teammates today.</p>
       </div>
       <div className="closing-actions">
-        <button type="button" className="btn btn-dark">Create an account</button>
-        <button type="button" className="btn btn-light">Sign in</button>
+        {user ? <Link className="btn closing-primary" to="/profile">Go to your profile</Link> : <>
+          <Link className="btn closing-primary" to="/signup">Create an account</Link>
+          <Link className="btn closing-secondary" to="/login">Sign in</Link>
+        </>}
       </div>
     </section>
   );

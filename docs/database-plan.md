@@ -1,6 +1,6 @@
 # HackMatch MongoDB Plan and Current Models
 
-The fields below describe the planned data. The API currently connects to MongoDB and registers the models, but feature-specific create/read/update/delete routes are not implemented.
+This document records the current Mongoose models and explains which app features use them. Some future workflows have a data structure ready but do not yet have API routes.
 
 ## Collections
 
@@ -17,7 +17,7 @@ The fields below describe the planned data. The API currently connects to MongoD
 | `skills` | array of strings | Declared technical and non-technical skills |
 | `interests` | array of strings | Project and hackathon interests |
 | `preferredRoles` | array of strings | Roles the student wants to take |
-| `availability` | array of date ranges or event IDs | Events and dates the student can attend |
+| `availability` | `available` or `busy` | Whether the student is currently open to teammates |
 | `projects` | array of subdocuments | Project title, description, technologies, contribution and public links |
 | `createdAt`, `updatedAt` | dates | Record timestamps |
 
@@ -29,9 +29,9 @@ Event details will initially be entered manually. The app will link to the organ
 
 ### `teams`
 
-Suggested fields: `eventId`, `leaderId`, `members` (including the leader), `projectName`, `projectDescription`, `requiredSkills`, `interestTags`, `maxSize`, `lookingForMembers`, `status` and timestamps. These canonical fields are the ones new code must use.
+Current fields include `eventId`, `leaderId`, `members` (including the leader), `name`, `projectDescription`, `requiredSkills`, `maxSize`, `lookingForMembers`, `status` and timestamps. These are the names used by current API code. New code must not introduce duplicate legacy fields such as `memberIds` or `capacity`.
 
-### Later workflow collections
+### Invitation model and later workflow collections
 
 - `invitations`: `team`, `hackathon`, `from`, `to`, `message`, `status` (pending, accepted, declined, cancelled) and timestamps. A partial unique index allows only one pending invitation for a team and recipient.
 - `tasks`: `teamId`, `title`, `description`, `assigneeId`, `dueDate`, `status` (To Do, In Progress, Done) and timestamps.
@@ -48,7 +48,7 @@ Suggested fields: `eventId`, `leaderId`, `members` (including the leader), `proj
 
 ## Security and data handling
 
-- Hash passwords with bcrypt when authentication is implemented; never store plain passwords.
+- Student passwords are hashed with bcrypt; plain passwords are never stored.
 - Keep MongoDB credentials in local environment configuration and out of Git.
 - Validate ownership and team membership in the backend before changing invitations, tasks or reviews.
 - Collect only profile information needed for team formation; profile skills and contributions are self-declared.
@@ -57,14 +57,15 @@ Suggested fields: `eventId`, `leaderId`, `members` (including the leader), `proj
 
 Week 1 added only the Express health endpoint and placeholder `MONGODB_URI` configuration. At that time the API did not connect to MongoDB; schemas, indexes, authentication and data operations were later work.
 
-## Current backend foundation
+## Week 2 implementation status
 
 - The backend uses Mongoose to connect to the database named in `MONGODB_URI`.
 - Student, hackathon, team and invitation schemas are defined in `backend/src/models/` and registered when the API starts.
-- Field checks cover event dates and links, team membership and size, and profile values. Useful indexes are defined with the schemas.
-- `backend/src/utils/skills.js` standardizes skill names and has unit tests.
-- `npm run seed` creates 12 clearly fake students and 5 approved fake hackathons. `npm run seed:clear` removes only student and hackathon records with `isDemo: true`. Both commands refuse to run in production. The seed command has been run locally; it created 12 demo students and 5 approved demo hackathons.
-- The API health route reports whether MongoDB is connected.
-- A local `backend/.env` uses the example local MongoDB address and is ignored by Git.
+- Authentication, profile, hackathon and team routes are implemented. The UI supports these workflows, including hackathon moderation and team skill coverage.
+- Field checks cover event dates and links, team membership and size, profile values, and submitted required skills.
+- `backend/src/utils/skills.js` standardizes skill names using shared aliases. Existing saved skills are normalized when read; new values are saved with canonical labels.
+- `npm run seed` creates fake demo records; `npm run seed:clear` removes only records marked `isDemo: true`. Both commands refuse to run in production. The local database was checked and contains 12 demo students and 5 approved demo hackathons.
+- The `/api/health` endpoint checks MongoDB connectivity. The API returned a healthy database status during the Week 2 check.
+- A local `backend/.env` is ignored by Git. Keep real credentials there and use `.env.example` only as a placeholder template.
 
-This is still only the database foundation. No profile, hackathon, team or invitation API routes, authentication or frontend data flows have been added. The seed command is optional and safe to repeat for local demo data.
+The Invitation model and its pending-only uniqueness index are ready, but invitation API routes and accept/decline actions remain future work. Ranked matching, chat, shared tasks and reviews are also later features.

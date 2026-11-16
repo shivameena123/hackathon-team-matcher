@@ -1,0 +1,25 @@
+.invitations-page { min-height: calc(100vh - 76px); padding: 34px 20px 64px; background: #fffbf0; }
+.invitations-inner { width: min(100%, 1100px); margin: 0 auto; }
+.invitations-inner > h1 { margin: 5px 0 8px; color: #111; font: 800 clamp(30px,4vw,46px)/1.08 Archivo,Inter,sans-serif; }
+.invitations-intro { margin: 0 0 24px; color: #44403c; }
+.invitation-list { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,390px),1fr)); gap: 16px; }
+.invitation-card,.invitation-empty { min-width: 0; padding: 18px; border: 2px solid #111; border-radius: 14px; background: #fff; box-shadow: 4px 4px 0 #111; }
+.invitation-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.invitation-card-head h2 { margin: 3px 0 0; overflow-wrap: anywhere; color: #111; font: 800 21px/1.2 Archivo,Inter,sans-serif; }
+.invitation-status { display: inline-flex; min-height: 30px; align-items: center; padding: 4px 9px; border: 2px solid #111; border-radius: 99px; color: #111; background: #fbcfe8; font-size: 12px; font-weight: 800; text-transform: capitalize; }
+.invitation-status.pending { background: #ffd60a; }
+.invitation-status.accepted { color: #14532d; background: #bbf7d0; }
+.invitation-status.declined { color: #7f1d1d; background: #fecaca; }
+.invitation-leader,.invitation-members { margin: 8px 0; color: #44403c; font-size: 14px; font-weight: 650; }
+.invitation-description { margin: 10px 0; color: #292524; line-height: 1.45; }
+.invitation-skills { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0; }
+.invitation-message { margin: 12px 0; padding: 10px 12px; border-left: 4px solid #a5f3fc; background: #ecfeff; color: #111; overflow-wrap: anywhere; }
+.invitation-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 12px; border-top: 2px solid #111; color: #44403c; font-size: 13px; font-weight: 700; }
+.invitation-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.invitation-actions .hackathon-action { min-width: 100px; }
+.invitation-success,.invitation-error,.invitation-state { margin: 14px 0; padding: 12px; border: 2px solid #111; border-radius: 10px; background: #a5f3fc; color: #111; }
+.invitation-success { background: #bbf7d0; color: #14532d; }
+.invitation-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: #fecaca; color: #7f1d1d; font-weight: 700; }
+.invitation-empty h2 { margin-top: 0; font-family: Archivo,Inter,sans-serif; }
+.invitation-empty p { margin-bottom: 0; color: #44403c; }
+@media(max-width:600px) { .invitations-page { padding: 24px 14px 44px; } .invitation-card { padding: 14px; } .invitation-card-head h2 { font-size: 19px; } .invitation-card-foot { align-items: flex-start; flex-direction: column; } }

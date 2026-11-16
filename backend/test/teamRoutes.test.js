@@ -43,7 +43,7 @@ async function post(path, body, id = userId) { return fetch(`${url}${path}`, { m
 before(() => {
   url = `http://127.0.0.1:${server.address().port}`;
   originals = { studentFindById: Student.findById, studentFind: Student.find, hackathonFindById: Hackathon.findById, hackathonFind: Hackathon.find, teamFindOne: Team.findOne, teamFind: Team.find, teamFindById: Team.findById, teamCreate: Team.create };
-  Student.findById = async (id) => String(id) === otherId ? other : String(id) === userId ? user : null;
+  Student.findById = async (id) => String(id) === otherId ? other : String(id) === userId ? user : String(id) === "64c000000000000000000099" ? { _id: "64c000000000000000000099", fullName: "Outside Student", role: "student", email: "outside@example.com" } : null;
   Student.find = (query) => queryFor([user, other].filter((student) => query._id.$in.some((id) => String(id) === String(student._id))));
   Hackathon.findById = (id) => queryFor(String(id) === eventId ? event : null);
   Hackathon.find = () => ({ sort() { return this; }, skip() { return this; }, limit() { return this; }, lean() { return Promise.resolve([]); } });
@@ -86,7 +86,7 @@ test("only allows approved, not-ended hackathons and enforces event team size", 
   const large = await post("/api/teams", { ...validBody, maxSize: 6 }); assert.equal(large.status, 400);
 });
 
-test("team detail computes alias-aware coverage and never returns member emails", async () => {
+test("team detail shows email only to team members and keeps coverage alias-aware", async () => {
   user.skills = ["NodeJS"];
   try {
     const created = await post("/api/teams", { ...validBody, requiredSkills: ["node js", "react"] });
@@ -99,7 +99,13 @@ test("team detail computes alias-aware coverage and never returns member emails"
     assert.deepEqual(team.skillCoverage.missing, ["React"]);
     assert.equal(team.skillCoverage.available.length, 1);
     assert.equal(team.skillCoverage.required.length, 2);
-    assert.ok(team.members.every((member) => !("email" in member)));
+    assert.ok(team.members.every((member) => typeof member.email === "string"));
+    const memberResponse = await fetch(`${url}/api/teams/${teamId}`, { headers: { authorization: `Bearer ${token(otherId)}` } });
+    const memberView = await memberResponse.json();
+    assert.ok(memberView.team.members.every((member) => typeof member.email === "string"));
+    const outsiderResponse = await fetch(`${url}/api/teams/${teamId}`, { headers: { authorization: `Bearer ${token("64c000000000000000000099")}` } });
+    const outsider = await outsiderResponse.json();
+    assert.ok(outsider.team.members.every((member) => !("email" in member)));
   } finally { user.skills = ["ReactJS", "NodeJS"]; }
 });
 

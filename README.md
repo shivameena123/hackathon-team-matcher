@@ -4,28 +4,38 @@
 
 ## Week 1 status
 
-Week 1 established the frontend, project structure, initial Express API and database plan. The homepage team options are still previews. Authentication, profile/event/team API routes, matching, invitations, tasks and reviews are **not implemented**.
+Week 1 established the React/Vite project, public homepage, initial Express API, Git configuration and database plan. See [WEEK1_REPORT.md](WEEK1_REPORT.md) for that phase's report.
 
-## Week 2 status
+## Week 2 status — complete
 
-MongoDB is connected locally through Mongoose. Student, Hackathon, Team and Invitation schemas and indexes are registered when the backend starts. The `/api/health` route still reports database connectivity. The schemas describe what data should look like, but there are not yet feature API routes or frontend forms to save and retrieve records.
+The app is now a working MERN foundation rather than a homepage-only preview:
 
-The backend also has a skill-name normalizer, unit tests, and safe demo-data commands. The seed command has been run locally and created 12 demo students plus 5 approved demo hackathons. The clear command removes only those records marked `isDemo: true`.
+- MongoDB connects through Mongoose. The health endpoint reports the live database connection.
+- Student accounts use hashed passwords, JWT login, protected routes, and student/admin roles.
+- Students can save profiles with normalized skills, interests, preferred roles, availability and project experience.
+- Students can browse approved hackathons and submit events for admin review.
+- Students can create and edit teams. The team page compares member skills with required skills and explains what is covered or missing.
+- The Requirement Analyzer suggests skills and roles from keywords without an AI key. Its optional AI path is ready but inactive until configured; suggestions are saved only when the leader submits the team form.
+- Student, Hackathon, Team and Invitation data structures are defined. Invitation actions, matching and collaboration tools remain later-phase work.
+- Backend tests pass, and frontend lint and production build pass.
+
+The local MongoDB check returned 12 demo students and 5 approved demo hackathons. `npm run seed:clear` removes only records marked `isDemo: true`.
 
 ## Technology
 
 - Frontend: React, Vite, Bootstrap and CSS
 - Backend: Node.js and Express
-- Planned database: MongoDB
+- Database: MongoDB with Mongoose
 - Source control: Git and GitHub
 
 ## Project layout
 
 ```text
-backend/       Express API and health endpoint
-docs/          Week 1 requirements, survey and database plan
-frontend/      React/Vite homepage
+backend/       Express API, models, services and tests
+docs/          Project requirements, survey and database plan
+frontend/      React/Vite application
 WEEK1_REPORT.md
+WEEK2_REPORT.md
 ```
 
 ## Setup
@@ -60,4 +70,4 @@ From `backend/`, run `npm test` for the unit tests, `npm run seed` to create fak
 
 `backend/.env.example` contains a local port and a placeholder for `MONGODB_URI`. Copy it to `backend/.env` and replace the placeholder. Never commit `.env` or put real credentials in source code.
 
-See [WEEK1_REPORT.md](WEEK1_REPORT.md), [week 1 requirements and survey](docs/week-1-requirements-and-survey.md), and the [database plan](docs/database-plan.md).
+See [WEEK1_REPORT.md](WEEK1_REPORT.md), [WEEK2_REPORT.md](WEEK2_REPORT.md), [week 1 requirements and survey](docs/week-1-requirements-and-survey.md), and the [database plan](docs/database-plan.md).

@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+
 function TeamOptions() {
   const options = [
     {
@@ -5,16 +7,16 @@ function TeamOptions() {
       number: "01",
       title: "Create a team",
       description: "Have a hackathon idea? Start with your project skills and find teammates who can fill the gaps.",
-      action: "See how team creation works",
-      target: "#step-2",
+      action: "Create a team",
+      target: "/teams/new",
     },
     {
       id: "find-team",
       number: "02",
       title: "Find a team",
       description: "Looking to join a project? Share your skills and discover teams that need what you bring.",
-      action: "See how matching works",
-      target: "#step-3",
+      action: "Find a team",
+      target: "/teams/mine",
     },
   ];
 
@@ -32,7 +34,7 @@ function TeamOptions() {
                 <span className="team-option-number">{option.number}</span>
                 <h3>{option.title}</h3>
                 <p>{option.description}</p>
-                <a className="team-option-link" href={option.target}>{option.action} <span aria-hidden="true">→</span></a>
+                <Link className="team-option-link" to={option.target}>{option.action} <span aria-hidden="true">→</span></Link>
               </article>
             </div>
           ))}
