@@ -10,6 +10,11 @@ const eventId = "65c000000000000000000001";
 
 function createMemoryModels({ maxSize = 2 } = {}) {
   const team = { _id: "66c000000000000000000001", eventId, leaderId, members: [leaderId], maxSize, status: "recruiting", lookingForMembers: true };
+  const assignedTasks = [
+    { teamId: team._id, assigneeId: firstStudentId, status: "doing" },
+    { teamId: team._id, assigneeId: firstStudentId, status: "todo" },
+    { teamId: team._id, assigneeId: secondStudentId, status: "doing" },
+  ];
   const invitations = [
     { _id: "invite-a", teamId: otherTeamId, eventId, invitedStudentId: firstStudentId, status: "pending" },
     { _id: "invite-b", teamId: team._id, eventId, invitedStudentId: secondStudentId, status: "pending" },
@@ -55,11 +60,16 @@ function createMemoryModels({ maxSize = 2 } = {}) {
     return { modifiedCount };
   };
   return {
-    team, invitations, requests,
+    team, invitations, requests, assignedTasks,
     models: {
       Team,
       Invitation: { updateMany: updateMany(invitations, "invitedStudentId") },
       JoinRequest: { updateMany: updateMany(requests, "studentId") },
+      Task: { updateMany: async (filter, update) => {
+        let modifiedCount = 0;
+        for (const task of assignedTasks) if (task.teamId === filter.teamId && task.assigneeId === filter.assigneeId) { Object.assign(task, update.$set); modifiedCount += 1; }
+        return { modifiedCount };
+      } },
     },
   };
 }
@@ -101,5 +111,6 @@ test("a full team reopens after a member leaves; its leader cannot leave", async
   const updated = await leaveTeam({ team: memory.team, studentId: firstStudentId, models: memory.models });
   assert.equal(updated.status, "recruiting");
   assert.equal(updated.lookingForMembers, true);
+  assert.deepEqual(memory.assignedTasks.map(({ assigneeId, status }) => [assigneeId, status]), [[null, "doing"], [null, "todo"], [secondStudentId, "doing"]]);
   await assert.rejects(leaveTeam({ team: updated, studentId: leaderId, models: memory.models }), /Leaders cannot leave\. Close the team instead\./);
 });

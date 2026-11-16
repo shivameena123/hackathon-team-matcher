@@ -3,6 +3,7 @@ import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import Hackathon from "../models/Hackathon.js";
 import Student from "../models/Student.js";
 import Team from "../models/Team.js";
+import Rating from "../models/Rating.js";
 import { requireAuth } from "../middleware/auth.js";
 import { cleanSkillLabels, normalizeSkills, skillComparisonKey } from "../utils/skills.js";
 import { analyzeProjectRequirements } from "../services/aiExtractor.js";
@@ -258,6 +259,12 @@ router.get("/:id/candidates/:studentId", requireAuth, matchingLimiter, async (re
     }).select("fullName year branch availability skills interests projects.title projects.technologies projects.contribution projects.url projects.demoLink").lean();
     if (!student) return response.status(404).json({ message: "Eligible student not found." });
 
+    const [ratingSummary] = await Rating.aggregate([
+      { $match: { toStudentId: student._id } },
+      { $group: { _id: null, average: { $avg: "$score" }, count: { $sum: 1 } } },
+    ]);
+    const ratingCount = ratingSummary?.count || 0;
+    const visibleRatings = ratingCount >= 3;
     return response.json({
       student: {
         studentId: String(student._id),
@@ -274,6 +281,7 @@ router.get("/:id/candidates/:studentId", requireAuth, matchingLimiter, async (re
           url: safeProjectLink(project.url),
           demoLink: safeProjectLink(project.demoLink),
         })),
+        ratingSummary: { average: visibleRatings ? Math.round(ratingSummary.average * 10) / 10 : null, count: ratingCount, visible: visibleRatings },
       },
     });
   } catch {

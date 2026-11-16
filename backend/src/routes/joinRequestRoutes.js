@@ -178,7 +178,7 @@ async function respondToJoinRequest(request, response, action) {
       return response.status(400).json({ message: "This join request has expired." });
     }
     if (action === "decline" || action === "cancel") {
-      const updated = await JoinRequest.findOneAndUpdate({ _id: joinRequest._id, status: "pending", expiresAt: { $gt: now } }, { $set: { status: action === "decline" ? "declined" : "cancelled", respondedAt: now } }, { new: true }).lean();
+      const updated = await JoinRequest.findOneAndUpdate({ _id: joinRequest._id, status: "pending", expiresAt: { $gt: now } }, { $set: { status: action === "decline" ? "declined" : "cancelled", respondedAt: now } }, { returnDocument: "after" }).lean();
       if (!updated) return response.status(400).json({ message: "This join request is no longer pending." });
       return response.json({ request: { id: String(updated._id), status: updated.status, respondedAt: dateIso(updated.respondedAt) } });
     }
@@ -187,7 +187,7 @@ async function respondToJoinRequest(request, response, action) {
     if (!(await eligibleForEvent(team, joinRequest.studentId))) return response.status(400).json({ message: "This student already belongs to another team for this hackathon." });
     let accepted;
     const result = await joinTeam({ team, studentId: student._id, joinRequestId: joinRequest._id, finalize: async () => {
-      accepted = await JoinRequest.findOneAndUpdate({ _id: joinRequest._id, status: "pending", expiresAt: { $gt: now } }, { $set: { status: "accepted", respondedAt: now } }, { new: true }).lean();
+      accepted = await JoinRequest.findOneAndUpdate({ _id: joinRequest._id, status: "pending", expiresAt: { $gt: now } }, { $set: { status: "accepted", respondedAt: now } }, { returnDocument: "after" }).lean();
       return accepted;
     } });
     return response.json({ request: { id: String(accepted._id), status: "accepted", respondedAt: dateIso(accepted.respondedAt) }, teamId: String(team._id), teamFull: result.becameFull, ...(result.cleanupWarning ? { cleanupWarning: "Some other pending requests could not be cancelled." } : {}) });

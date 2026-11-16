@@ -94,6 +94,19 @@ button.role-chip.selected,.role-chip.selected { background: #c4b5fd; }
 .project-card-actions,.public-project-links { display: flex; flex-wrap: wrap; gap: 8px; }
 .profile-save-bar { position: sticky; bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; padding: 12px 14px; border: 2px solid #111; border-radius: 12px; background: #fff; box-shadow: 4px 4px 0 #111; }
 .profile-save-bar > span { color: #414141; font-size: 13px; font-weight: 650; }
+.teamwork-rating-card,.received-feedback-card { margin-bottom: 20px; }
+.teamwork-rating-line { display: inline-flex; min-height: 42px; align-items: center; margin: 0; padding: 8px 13px; border: 2px solid #111; border-radius: 10px; background: #eee9df; color: #292524; font-weight: 800; }
+.teamwork-rating-line.is-visible { background: #ffd60a; color: #111; }
+.teamwork-rating-card .profile-error-banner,.received-feedback-card .profile-error-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.received-feedback-list { display: grid; gap: 11px; margin-bottom: 14px; }
+.received-feedback-item { display: grid; gap: 8px; min-width: 0; padding: 13px; border: 2px solid #111; border-radius: 10px; background: #fffbf0; }
+.received-feedback-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.received-feedback-top strong { color: #111; font-size: 18px; letter-spacing: .03em; }
+.received-feedback-top strong > span { font: 700 12px Inter,Arial,sans-serif; letter-spacing: 0; }
+.received-feedback-top time { color: #57534e; font-size: 12px; }
+.received-feedback-item p { margin: 0; color: #292524; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+.received-feedback-item > div:last-child { display: flex; flex-wrap: wrap; gap: 7px; }
+.received-feedback-item > div:last-child span { padding: 5px 9px; border: 1.5px solid #111; border-radius: 999px; background: #a5f3fc; color: #111; font-size: 12px; font-weight: 750; }
 .profile-state { width: min(100%,700px); margin: 60px auto; text-align: center; }
 .profile-state h1 { font-family: Archivo,Inter,sans-serif; }
 .project-modal-backdrop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; overflow: auto; padding: 20px; background: rgb(17 17 17 / 60%); }

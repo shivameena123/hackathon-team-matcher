@@ -134,7 +134,7 @@ async function respondToInvitation(request, response, action) {
       return response.status(400).json({ message: "This invitation has expired." });
     }
     if (action === "cancel" || action === "decline") {
-      const updated = await Invitation.findOneAndUpdate({ _id: invitation._id, status: "pending", expiresAt: { $gt: now } }, { $set: { status: action === "cancel" ? "cancelled" : "declined", respondedAt: now } }, { new: true }).lean();
+      const updated = await Invitation.findOneAndUpdate({ _id: invitation._id, status: "pending", expiresAt: { $gt: now } }, { $set: { status: action === "cancel" ? "cancelled" : "declined", respondedAt: now } }, { returnDocument: "after" }).lean();
       if (!updated) return response.status(400).json({ message: "This invitation is no longer pending." });
       return response.json({ invitation: { id: String(updated._id), status: updated.status, respondedAt: asDate(updated.respondedAt) } });
     }
@@ -148,7 +148,7 @@ async function respondToInvitation(request, response, action) {
     const result = await joinTeam({
       team, studentId: student._id, invitationId: invitation._id,
       finalize: async () => {
-        accepted = await Invitation.findOneAndUpdate({ _id: invitation._id, status: "pending", expiresAt: { $gt: now } }, { $set: { status: "accepted", respondedAt: now } }, { new: true }).lean();
+        accepted = await Invitation.findOneAndUpdate({ _id: invitation._id, status: "pending", expiresAt: { $gt: now } }, { $set: { status: "accepted", respondedAt: now } }, { returnDocument: "after" }).lean();
         return accepted;
       },
     });

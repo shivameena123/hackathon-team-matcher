@@ -7,6 +7,7 @@ import JoinRequest from "../src/models/JoinRequest.js";
 import Invitation from "../src/models/Invitation.js";
 import Student from "../src/models/Student.js";
 import Team from "../src/models/Team.js";
+import Task from "../src/models/Task.js";
 import joinRequestRoutes from "../src/routes/joinRequestRoutes.js";
 
 process.env.JWT_SECRET = "join-request-route-tests-secret-with-at-least-32-characters";
@@ -75,6 +76,7 @@ before(() => {
     teamFindById: Team.findById, teamFind: Team.find, teamFindOneAndUpdate: Team.findOneAndUpdate, teamUpdateOne: Team.updateOne,
     invitationUpdateMany: Invitation.updateMany,
     requestFind: JoinRequest.find, requestFindById: JoinRequest.findById, requestExists: JoinRequest.exists, requestCount: JoinRequest.countDocuments,
+    taskUpdateMany: Task.updateMany,
     requestCreate: JoinRequest.create, requestUpdateMany: JoinRequest.updateMany, requestUpdateOne: JoinRequest.updateOne, requestFindOneAndUpdate: JoinRequest.findOneAndUpdate,
   };
   Student.findById = (id) => query(students.find((student) => idOf(student) === idOf(id)) || null);
@@ -109,6 +111,7 @@ before(() => {
   JoinRequest.updateMany = async (filter, update) => { let modifiedCount = 0; for (const item of requests) if (matchesFilter(item, filter)) { Object.assign(item, update.$set); modifiedCount += 1; } return { modifiedCount }; };
   JoinRequest.updateOne = async (filter, update) => { const item = requests.find((record) => matchesFilter(record, filter)); if (item) Object.assign(item, update.$set); return { modifiedCount: item ? 1 : 0 }; };
   JoinRequest.findOneAndUpdate = (filter, update) => { const item = requests.find((record) => matchesFilter(record, filter)); if (item) Object.assign(item, update.$set); return query(item || null); };
+  Task.updateMany = async () => ({ modifiedCount: 0 });
 });
 
 after(() => {
@@ -118,6 +121,7 @@ after(() => {
   Object.assign(Team, { findById: originals.teamFindById, find: originals.teamFind, findOneAndUpdate: originals.teamFindOneAndUpdate, updateOne: originals.teamUpdateOne });
   Invitation.updateMany = originals.invitationUpdateMany;
   Object.assign(JoinRequest, { find: originals.requestFind, findById: originals.requestFindById, exists: originals.requestExists, countDocuments: originals.requestCount, create: originals.requestCreate, updateMany: originals.requestUpdateMany, updateOne: originals.requestUpdateOne, findOneAndUpdate: originals.requestFindOneAndUpdate });
+  Task.updateMany = originals.taskUpdateMany;
 });
 beforeEach(() => {
   nextId = 0; requests = [];

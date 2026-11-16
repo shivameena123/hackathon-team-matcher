@@ -244,7 +244,7 @@ router.patch("/:id/status", requireAuth, requireAdmin, async (request, response)
     const event = await Hackathon.findOneAndUpdate(
       { _id: request.params.id, status: "pending" },
       { $set: { status, reviewedBy: request.user._id, reviewedAt: new Date(), rejectionReason } },
-      { new: true, runValidators: true },
+      { returnDocument: "after", runValidators: true },
     );
     if (!event) {
       if (await Hackathon.exists({ _id: request.params.id })) return response.status(409).json({ message: "This hackathon has already been reviewed." });

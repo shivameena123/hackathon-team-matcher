@@ -3,6 +3,7 @@ import { apiRequest } from "../auth/api";
 import { useAuth } from "../auth/useAuth";
 import { addUniqueSkill, normalizedSkillKey } from "../auth/profileSkills";
 import { NavLink } from "react-router-dom";
+import TeamworkFeedback from "./TeamworkFeedback";
 import "./profile.css";
 
 const blankProfile = { id: "", name: "", collegeYear: "", branch: "", bio: "", skills: [], interests: [], availability: "available", preferredRoles: [], projects: [] };
@@ -131,6 +132,7 @@ export default function MyProfile({ navigate }) {
       {error && <p className="profile-error-banner" role="alert">{error}</p>}
       {success && <p className="profile-success" role="status">{success}</p>}
       {hints.length > 0 && <aside className="profile-hint"><strong>For better team matches:</strong><span>{hints.join(" · ")}</span></aside>}
+      <TeamworkFeedback studentId={profile.id} />
 
       <section className="profile-card"><div className="profile-section-heading"><div><span className="profile-step">01</span><h2>Basic information</h2></div></div><div className="profile-form-grid">
         <label className="profile-field">Full name<input value={profile.name} onChange={(event) => change("name", event.target.value)} maxLength={81} aria-invalid={Boolean(fieldError.name)} />{fieldError.name && <small className="profile-error">{fieldError.name}</small>}</label>

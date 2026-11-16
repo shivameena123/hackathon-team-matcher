@@ -5,6 +5,7 @@ import jwt from "jsonwebtoken";
 import Hackathon from "../src/models/Hackathon.js";
 import Student from "../src/models/Student.js";
 import Team from "../src/models/Team.js";
+import Rating from "../src/models/Rating.js";
 import teamRoutes from "../src/routes/teamRoutes.js";
 
 process.env.JWT_SECRET = "matching-route-tests-secret-at-least-32-characters";
@@ -51,6 +52,7 @@ before(() => {
     studentFindById: Student.findById, studentFind: Student.find, studentFindOne: Student.findOne,
     teamFindById: Team.findById, teamFind: Team.find, teamCreate: Team.create,
     hackathonFindById: Hackathon.findById,
+    ratingAggregate: Rating.aggregate,
   };
   Student.findById = async (id) => students.find((student) => String(student._id) === String(id)) || null;
   Student.find = (query) => {
@@ -76,6 +78,7 @@ before(() => {
   };
   Team.create = async () => { teamWrites += 1; throw new Error("matching must not create teams"); };
   Hackathon.findById = (id) => chain(String(id) === String(eventId) ? { _id: eventId, name: "Campus Hackathon", themes: ["AI", "Accessibility"] } : null);
+  Rating.aggregate = async () => [];
 });
 
 after(() => {
@@ -83,6 +86,7 @@ after(() => {
   Object.assign(Student, { findById: originalMethods.studentFindById, find: originalMethods.studentFind, findOne: originalMethods.studentFindOne });
   Object.assign(Team, { findById: originalMethods.teamFindById, find: originalMethods.teamFind, create: originalMethods.teamCreate });
   Hackathon.findById = originalMethods.hackathonFindById;
+  Rating.aggregate = originalMethods.ratingAggregate;
 });
 
 beforeEach(() => {
@@ -194,6 +198,7 @@ test("candidate preview returns only allowed profile data and performs no writes
       url: "https://github.com/example/project",
       demoLink: "https://example.com/demo",
     }],
+    ratingSummary: { average: null, count: 0, visible: false },
   });
   assert.ok(!JSON.stringify(body).includes("@example.com"));
   assert.ok(!JSON.stringify(body).includes("passwordHash"));

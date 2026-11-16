@@ -1,6 +1,7 @@
 import Team from "../models/Team.js";
 import Invitation from "../models/Invitation.js";
 import JoinRequest from "../models/JoinRequest.js";
+import Task from "../models/Task.js";
 import { membersForMatching } from "./matchingService.js";
 import { logRouteError } from "../utils/routeErrors.js";
 
@@ -22,7 +23,7 @@ export async function joinTeam({ team, studentId, invitationId, joinRequestId, f
   const joined = await teamModel.findOneAndUpdate(
     { _id: team._id, status: "recruiting", members: { $ne: studentId }, $expr: { $lt: [{ $size: { $setUnion: [{ $ifNull: ["$members", []] }, ["$leaderId"]] } }, "$maxSize"] } },
     { $addToSet: { members: { $each: [team.leaderId, studentId] } } },
-    { new: true },
+    { returnDocument: "after" },
   ).lean();
   if (!joined) throw httpError("This team is full or the student is already a member.");
 
@@ -70,12 +71,15 @@ export async function joinTeam({ team, studentId, invitationId, joinRequestId, f
 /** Removes a non-leader member, reopening a previously full team once it has room. */
 export async function leaveTeam({ team, studentId, models = {} }) {
   const teamModel = models.Team || Team;
+  const taskModel = models.Task || Task;
   if (!team) throw httpError("Team not found.", 404);
   if (sameId(team.leaderId, studentId)) throw httpError("Leaders cannot leave. Close the team instead.");
   if (!Array.isArray(team.members) || !team.members.some((member) => sameId(member, studentId))) throw httpError("You are not a member of this team.", 403);
   const wasFull = team.status === "full" || membersForMatching(team).length >= Number(team.maxSize || 4);
-  const updated = await teamModel.findOneAndUpdate({ _id: team._id, members: studentId, leaderId: { $ne: studentId } }, { $pull: { members: studentId } }, { new: true }).lean();
+  const updated = await teamModel.findOneAndUpdate({ _id: team._id, members: studentId, leaderId: { $ne: studentId } }, { $pull: { members: studentId } }, { returnDocument: "after" }).lean();
   if (!updated) throw httpError("You are not a member of this team.", 403);
+  try { await taskModel.updateMany({ teamId: team._id, assigneeId: studentId }, { $set: { assigneeId: null } }); }
+  catch (error) { logRouteError("teamMembership.unassignTasks", error); throw httpError("You left the team, but your assigned tasks could not be unassigned. Please contact the team leader.", 500); }
   if (wasFull && membersForMatching(updated).length < Number(updated.maxSize || 4)) {
     await teamModel.updateOne({ _id: updated._id, status: { $in: ["full", "recruiting"] }, $expr: { $lt: [{ $size: { $ifNull: ["$members", []] } }, "$maxSize"] } }, { $set: { status: "recruiting", lookingForMembers: true } });
     updated.status = "recruiting";

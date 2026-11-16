@@ -6,6 +6,8 @@ import Hackathon from "../src/models/Hackathon.js";
 import Team from "../src/models/Team.js";
 import Invitation from "../src/models/Invitation.js";
 import JoinRequest from "../src/models/JoinRequest.js";
+import Task from "../src/models/Task.js";
+import Rating from "../src/models/Rating.js";
 
 const objectId = () => new mongoose.Types.ObjectId();
 const validHackathon = () => new Hackathon({
@@ -100,4 +102,29 @@ test("JoinRequest has expiry defaults and a pending-only unique index", () => {
   assert.deepEqual(pendingIndex[1].partialFilterExpression, { status: "pending" });
   assert.ok(JoinRequest.schema.indexes().some(([keys]) => keys.studentId === 1 && keys.status === 1));
   assert.ok(JoinRequest.schema.indexes().some(([keys]) => keys.teamId === 1 && keys.status === 1));
+});
+
+test("Task validates the requested fields and has team/status and assignee/status indexes", async () => {
+  const task = new Task({ teamId: objectId(), createdById: objectId(), title: " Build the API " });
+  await task.validate();
+  assert.equal(task.title, "Build the API");
+  assert.equal(task.status, "todo");
+  assert.equal(Task.schema.path("title").options.maxlength, 100);
+  assert.equal(Task.schema.path("description").options.maxlength, 500);
+  assert.ok(Task.schema.indexes().some(([keys]) => keys.teamId === 1 && keys.status === 1));
+  assert.ok(Task.schema.indexes().some(([keys]) => keys.assigneeId === 1 && keys.status === 1));
+  const invalid = new Task({ teamId: objectId(), createdById: objectId(), title: " " });
+  await assert.rejects(invalid.validate(), (error) => Boolean(error.errors.title));
+});
+
+test("Rating validates teammate feedback fields and has unique team-author-recipient and recipient indexes", async () => {
+  const rating = new Rating({ teamId: objectId(), fromStudentId: objectId(), toStudentId: objectId(), score: 4, comment: "  Great teammate  " });
+  await rating.validate();
+  assert.equal(rating.comment, "Great teammate");
+  assert.equal(Rating.schema.path("comment").options.maxlength, 300);
+  const indexes = Rating.schema.indexes();
+  assert.ok(indexes.some(([keys, options]) => keys.teamId === 1 && keys.fromStudentId === 1 && keys.toStudentId === 1 && options.unique));
+  assert.ok(indexes.some(([keys]) => keys.toStudentId === 1));
+  const invalid = new Rating({ teamId: objectId(), fromStudentId: objectId(), toStudentId: objectId(), score: 5.5 });
+  await assert.rejects(invalid.validate(), (error) => Boolean(error.errors.score));
 });

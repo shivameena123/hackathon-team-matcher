@@ -8,12 +8,16 @@ import Student from "./models/Student.js";
 import Team from "./models/Team.js";
 import Invitation from "./models/Invitation.js";
 import JoinRequest from "./models/JoinRequest.js";
+import Task from "./models/Task.js";
+import Rating from "./models/Rating.js";
 import authRoutes from "./routes/authRoutes.js";
 import profileRoutes from "./routes/profileRoutes.js";
 import hackathonRoutes from "./routes/hackathonRoutes.js";
 import teamRoutes from "./routes/teamRoutes.js";
 import invitationRoutes from "./routes/invitationRoutes.js";
 import joinRequestRoutes from "./routes/joinRequestRoutes.js";
+import taskRoutes from "./routes/taskRoutes.js";
+import ratingRoutes from "./routes/ratingRoutes.js";
 
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
   console.error("JWT_SECRET must be set to at least 32 characters. Add a long random value to backend/.env before starting the API.");
@@ -34,6 +38,8 @@ app.use("/api/auth", authRoutes);
 app.use("/api", profileRoutes);
 app.use("/api/hackathons", hackathonRoutes);
 app.use("/api", joinRequestRoutes);
+app.use("/api", taskRoutes);
+app.use("/api", ratingRoutes);
 app.use("/api/teams", teamRoutes);
 app.use("/api", invitationRoutes);
 
@@ -52,7 +58,7 @@ app.use((_request, response) => {
 
 try {
   await connectDatabase();
-  await Promise.all([Student.init(), Hackathon.init(), Team.init(), Invitation.init(), JoinRequest.init()]);
+  await Promise.all([Student.init(), Hackathon.init(), Team.init(), Invitation.init(), JoinRequest.init(), Task.init(), Rating.init()]);
   console.log("Connected to MongoDB.");
   console.log("Student, hackathon and team data structures are ready.");
 
