@@ -13,7 +13,8 @@
     "seed": "node src/scripts/seed.js",
     "seed:clear": "node src/scripts/clearSeed.js",
     "seed:admin": "node src/scripts/seedAdmin.js",
-    "migrate:profiles": "node src/scripts/migrateProfiles.js"
+    "migrate:profiles": "node src/scripts/migrateProfiles.js",
+    "evaluate": "node scripts/evaluate-matching.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

@@ -17,6 +17,15 @@
 .find-chip-group > strong { font-size: 13px; }
 .find-no-skills,.find-muted { color: #57534e; font-size: 13px; }
 .find-request-button { width: 100%; margin-top: auto; }
+.find-team-card-actions { display: grid; gap: 8px; margin-top: auto; }
+.find-team-card-actions .find-request-button { margin-top: 0; }
+.join-team-request-state { display: grid; gap: 4px; }
+.join-team-status { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 11px; border: 2px solid #111; border-radius: 999px; background: #bbf7d0; color: #14532d; font-weight: 800; }
+.join-request-cancel,.join-request-helper { justify-self: start; min-height: 44px; padding: 6px 8px; border: 0; background: transparent; color: #7f1d1d; font: 700 13px Inter,Arial,sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.join-request-helper { color: #111; }
+.join-request-explanation { color: #44403c; line-height: 1.4; }
+.team-join-banner { display: flex; align-items: center; margin: -8px 0 18px; }
+.join-request-login { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .find-team-more { display: flex; justify-content: center; margin-top: 22px; }
 .find-team-error,.find-team-state { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin: 12px 0; padding: 12px; border: 2px solid #111; border-radius: 10px; background: #fecaca; color: #7f1d1d; font-weight: 750; }
 .find-team-empty h2 { margin: 0 0 7px; font: 800 22px Archivo,Inter,sans-serif; }

@@ -4,6 +4,7 @@ import Hackathon from "../models/Hackathon.js";
 import Student from "../models/Student.js";
 import Team from "../models/Team.js";
 import Rating from "../models/Rating.js";
+import JoinRequest from "../models/JoinRequest.js";
 import { requireAuth } from "../middleware/auth.js";
 import { cleanSkillLabels, normalizeSkills, skillComparisonKey } from "../utils/skills.js";
 import { analyzeProjectRequirements } from "../services/aiExtractor.js";
@@ -56,13 +57,31 @@ async function getMembers(team) {
   return Student.find({ _id: { $in: studentIds } }).select("fullName year branch skills availability email").lean();
 }
 
-async function teamDetail(team, includeMemberEmails = false) {
+async function teamDetail(team, includeMemberEmails = false, viewer = null) {
   const [hackathon, students] = await Promise.all([
     Hackathon.findById(team.eventId).select("name startDate endDate mode status teamSizeMin teamSizeMax").lean(),
     getMembers(team),
   ]);
   const members = membersFor(team).map((memberId) => students.find((student) => sameId(student._id, memberId))).filter(Boolean);
   const leader = members.find((member) => sameId(member._id, team.leaderId));
+  let viewerState = null;
+  if (viewer) {
+    const isMember = membersFor(team).some((memberId) => sameId(memberId, viewer._id));
+    const [pendingRequest, eventTeams] = await Promise.all([
+      JoinRequest.findOne({ teamId: team._id, studentId: viewer._id, status: "pending", expiresAt: { $gt: new Date() } }).select("_id").lean(),
+      Team.find({ eventId: team.eventId }).select("_id leaderId members").lean(),
+    ]);
+    const hasTeamForEvent = eventTeams.some((eventTeam) => membersFor(eventTeam).some((memberId) => sameId(memberId, viewer._id)));
+    viewerState = {
+      isMember,
+      requestStatus: pendingRequest ? "pending" : "none",
+      requestId: pendingRequest ? String(pendingRequest._id) : null,
+      myTeamForEvent: hasTeamForEvent && !isMember,
+      availability: viewer.availability || null,
+      isStudent: viewer.role === "student",
+      eventEnded: Boolean(hackathon?.endDate && new Date(hackathon.endDate) < new Date()),
+    };
+  }
   return {
     team: {
       id: String(team._id), name: team.name || team.projectName || "Hackathon team",
@@ -73,6 +92,7 @@ async function teamDetail(team, includeMemberEmails = false) {
       members: members.map(({ _id, fullName, year, branch, skills, availability, email }) => ({ id: String(_id), fullName, year, branch: branch || "", skills: normalizeSkills(skills), availability, ...(includeMemberEmails ? { email } : {}) })),
       hackathon: hackathon ? { id: String(hackathon._id), title: hackathon.name, startDate: hackathon.startDate, endDate: hackathon.endDate, mode: hackathon.mode } : null,
       skillCoverage: coverageFor(team, members),
+      ...(viewerState ? { viewer: viewerState } : {}),
     },
   };
 }
@@ -295,7 +315,7 @@ router.get("/:id", requireAuth, async (request, response) => {
     const team = await Team.findById(request.params.id).lean();
     if (!team) return response.status(404).json({ message: "Team not found." });
     const isMember = membersFor(team).some((memberId) => sameId(memberId, request.user._id));
-    return response.json(await teamDetail(team, isMember));
+    return response.json(await teamDetail(team, isMember, request.user));
   } catch { return response.status(500).json({ message: "Could not load this team." }); }
 });
 
@@ -331,7 +351,7 @@ router.put("/:id", requireAuth, async (request, response) => {
     if (currentMembers.length >= team.maxSize) team.status = "full";
     else if (team.status !== "closed") team.status = "recruiting";
     await team.save();
-    return response.json(await teamDetail(team, true));
+    return response.json(await teamDetail(team, true, request.user));
   } catch (error) {
     if (error.status === 400 || error.name === "ValidationError") return response.status(400).json({ message: error.message || "Check the team details." });
     return response.status(500).json({ message: "Could not update this team." });

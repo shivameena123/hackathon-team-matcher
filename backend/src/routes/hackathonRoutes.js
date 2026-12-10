@@ -3,8 +3,9 @@ import rateLimit from "express-rate-limit";
 import Hackathon from "../models/Hackathon.js";
 import Team from "../models/Team.js";
 import Student from "../models/Student.js";
+import JoinRequest from "../models/JoinRequest.js";
 import { normalizeSkills, skillComparisonKey } from "../utils/skills.js";
-import { requireAdmin, requireAuth } from "../middleware/auth.js";
+import { optionalAuth, requireAdmin, requireAuth } from "../middleware/auth.js";
 import { AIConfigurationError, AIExtractionError, extractHackathonFromText } from "../services/aiExtractor.js";
 import { cleanString, HackathonFieldError, validateExtractedHackathon, validateHackathonInput } from "../utils/hackathonValidation.js";
 
@@ -154,22 +155,50 @@ router.post("/extract", requireAuth, extractLimiter, async (request, response) =
   }
 });
 
-router.get("/:id/teams", async (request, response) => {
+router.get("/:id/teams", optionalAuth, async (request, response) => {
   if (!validId(request.params.id)) return response.status(404).json({ message: "Approved hackathon not found." });
   try {
-    const event = await Hackathon.findById(request.params.id).select("name status").lean();
+    const event = await Hackathon.findById(request.params.id).select("name status endDate").lean();
     if (!event || event.status !== "approved") return response.status(404).json({ message: "Approved hackathon not found." });
     const teams = await Team.find({ eventId: event._id }).sort({ createdAt: -1 }).lean();
-    const items = await Promise.all(teams.map(async (team) => {
+    const memberIdsByTeam = new Map(teams.map((team) => {
       const memberIds = Array.isArray(team.members) ? [...team.members] : [];
       if (team.leaderId && !memberIds.some((memberId) => String(memberId) === String(team.leaderId))) memberIds.unshift(team.leaderId);
-      const students = memberIds.length ? await Student.find({ _id: { $in: memberIds } }).select("fullName skills").lean() : [];
-      const skillSet = new Set(students.flatMap((student) => normalizeSkills(student.skills).map(skillComparisonKey)));
-      const missingSkills = normalizeSkills(team.requiredSkills).filter((skill) => !skillSet.has(skillComparisonKey(skill)));
-      const leader = students.find((student) => String(student._id) === String(team.leaderId));
-      const status = team.status === "closed" ? "closed" : memberIds.length >= team.maxSize ? "full" : "open";
-      return { id: String(team._id), name: team.name || team.projectName || "Hackathon team", leaderName: leader?.fullName || "Team leader", memberCount: memberIds.length, maxSize: team.maxSize, missingSkills, lookingForMembers: team.lookingForMembers, status };
+      return [String(team._id), memberIds];
     }));
+    const memberIds = [...new Set([...memberIdsByTeam.values()].flat().map(String))];
+    const [students, pendingRequests] = await Promise.all([
+      memberIds.length ? Student.find({ _id: { $in: memberIds } }).select("fullName skills").lean() : [],
+      request.user && teams.length ? JoinRequest.find({ studentId: request.user._id, teamId: { $in: teams.map((team) => team._id) }, status: "pending", expiresAt: { $gt: new Date() } }).select("_id teamId").lean() : [],
+    ]);
+    const studentById = new Map(students.map((student) => [String(student._id), student]));
+    const pendingByTeam = new Map(pendingRequests.map((item) => [String(item.teamId), item]));
+    const viewerHasTeam = request.user ? teams.some((team) => {
+      const ids = memberIdsByTeam.get(String(team._id)) || [];
+      return ids.some((memberId) => String(memberId) === String(request.user._id));
+    }) : false;
+    const ownSkillKeys = new Set(normalizeSkills(request.user?.skills).map(skillComparisonKey));
+    const eventEnded = Boolean(event.endDate && new Date(event.endDate) < new Date());
+    const items = teams.map((team) => {
+      const teamMemberIds = memberIdsByTeam.get(String(team._id)) || [];
+      const teamProfiles = teamMemberIds.map((memberId) => studentById.get(String(memberId))).filter(Boolean);
+      const skillSet = new Set(teamProfiles.flatMap((student) => normalizeSkills(student.skills).map(skillComparisonKey)));
+      const missingSkills = normalizeSkills(team.requiredSkills).filter((skill) => !skillSet.has(skillComparisonKey(skill)));
+      const matchedSkills = missingSkills.filter((skill) => ownSkillKeys.has(skillComparisonKey(skill)));
+      const leader = teamProfiles.find((student) => String(student._id) === String(team.leaderId));
+      const status = team.status === "closed" ? "closed" : teamMemberIds.length >= team.maxSize ? "full" : "open";
+      const pending = pendingByTeam.get(String(team._id));
+      const isMember = request.user && teamMemberIds.some((memberId) => String(memberId) === String(request.user._id));
+      return {
+        id: String(team._id), teamId: String(team._id), name: team.name || team.projectName || "Hackathon team",
+        eventName: event.name, projectDescription: String(team.projectDescription || "").slice(0, 220),
+        leaderName: leader?.fullName || "Team leader", memberCount: teamMemberIds.length, maxSize: team.maxSize,
+        missingSkills, fit: { matchedSkills, percent: missingSkills.length ? Math.round(matchedSkills.length / missingSkills.length * 100) : 0 },
+        lookingForMembers: team.lookingForMembers, status, requestStatus: pending ? "pending" : "none",
+        requestId: pending ? String(pending._id) : null, isMember: Boolean(isMember), myTeamForEvent: Boolean(viewerHasTeam && !isMember),
+        availability: request.user?.availability || null, isStudent: request.user?.role === "student", eventEnded,
+      };
+    });
     return response.json({ hackathon: { id: String(event._id), title: event.name }, items });
   } catch { return response.status(500).json({ message: "Could not load teams for this hackathon." }); }
 });

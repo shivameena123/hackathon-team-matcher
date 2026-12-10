@@ -22,6 +22,13 @@ export async function requireAuth(request, response, next) {
   }
 }
 
+// Public read pages can personalize data for a signed-in visitor without
+// requiring authentication to browse the underlying public information.
+export async function optionalAuth(request, response, next) {
+  if (!request.get("authorization")?.match(/^Bearer\s+(.+)$/i)) return next();
+  return requireAuth(request, response, next);
+}
+
 export function requireAdmin(request, response, next) {
   if (request.user?.role !== "admin") return response.status(403).json({ message: "Admin access required" });
   next();

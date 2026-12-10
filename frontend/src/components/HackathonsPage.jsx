@@ -15,7 +15,7 @@ function EventCard({ event, user, navigate }) {
     {event.themes.length > 0 && <div className="event-chip-group"><span className="event-chip-label">Themes</span><div className="event-chips">{event.themes.map((theme) => <span className="event-chip theme-chip" key={theme}>{theme}</span>)}</div></div>}
     {event.requiredSkills.length > 0 && <div className="event-chip-group"><span className="event-chip-label">Skills</span><div className="event-chips">{event.requiredSkills.map((skill) => <span className="event-chip skill-chip" key={skill}>{skill}</span>)}</div></div>}
     {event.registrationLink && <a className="hackathon-action secondary" href={event.registrationLink} target="_blank" rel="noopener noreferrer">Official link ↗</a>}
-    <div className="team-card-actions"><button className="hackathon-action secondary small" type="button" onClick={() => navigate(`/hackathons/${event.id}/teams`)}>View teams</button>{user?.role === "student" && <button className="hackathon-action primary small" type="button" onClick={() => navigate(`/teams/new?eventId=${encodeURIComponent(event.id)}`)}>＋ Create team</button>}</div>
+    <div className="team-card-actions"><button className="hackathon-action secondary small" type="button" onClick={() => navigate(`/hackathons/${event.id}/teams`)}>View teams</button><button className="hackathon-action secondary small" type="button" onClick={() => navigate(`/teams/find?eventId=${encodeURIComponent(event.id)}`)}>Find a team for this hackathon</button>{user?.role === "student" && <button className="hackathon-action primary small" type="button" onClick={() => navigate(`/teams/new?eventId=${encodeURIComponent(event.id)}`)}>＋ Create team</button>}</div>
   </article>;
 }
 

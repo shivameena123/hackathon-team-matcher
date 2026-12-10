@@ -160,6 +160,48 @@ test("open team search normalizes skills, searches descriptions, and paginates",
   assert.equal((await noMatches.json()).total, 0);
 });
 
+test("empty open-team reason is alreadyInTeam for a student who joined the selected event", async () => {
+  const response = await request(`/api/teams/open?eventId=${eventId}`, { id: applicantId });
+  const body = await response.json();
+  assert.equal(body.items.length, 0);
+  assert.equal(body.meta.reason, "alreadyInTeam");
+  assert.ok(!JSON.stringify(body).includes("@example.com"));
+});
+
+test("empty open-team reason is noTeams when the selected event has no teams", async () => {
+  teams.clear();
+  const response = await request(`/api/teams/open?eventId=${eventId}`);
+  const body = await response.json();
+  assert.equal(body.items.length, 0);
+  assert.equal(body.meta.reason, "noTeams");
+});
+
+test("empty open-team reason is allFull when the event teams are full or closed", async () => {
+  teams.delete(teamId);
+  const response = await request(`/api/teams/open?eventId=${eventId}`);
+  const body = await response.json();
+  assert.equal(body.items.length, 0);
+  assert.equal(body.meta.reason, "allFull");
+});
+
+test("empty open-team reason is filtered when search filters hide available teams", async () => {
+  const response = await request(`/api/teams/open?eventId=${eventId}&skill=Python`);
+  const body = await response.json();
+  assert.equal(body.items.length, 0);
+  assert.equal(body.meta.reason, "filtered");
+});
+
+test("empty open-team reason is profileBusy when the student's profile is Busy", async () => {
+  const student = students.find((item) => item._id === outsiderId);
+  student.availability = "busy";
+  try {
+    const response = await request(`/api/teams/open?eventId=${eventId}&skill=Python`);
+    const body = await response.json();
+    assert.equal(body.items.length, 0);
+    assert.equal(body.meta.reason, "profileBusy");
+  } finally { student.availability = "available"; }
+});
+
 test("students can send one clean join request, while duplicates and overlong messages are rejected", async () => {
   const success = await request(`/api/teams/${teamId}/join-requests`, { method: "POST", body: { message: "  <b>Hello team</b>  " } });
   const body = await success.json();

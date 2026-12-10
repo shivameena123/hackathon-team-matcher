@@ -8,6 +8,7 @@ import Footer from "./components/Footer";
 import AuthPage from "./components/AuthPage";
 import MyProfile from "./components/MyProfile";
 import PublicProfile from "./components/PublicProfile";
+import DashboardPage from "./components/DashboardPage";
 import HackathonsPage from "./components/HackathonsPage";
 import HackathonFormPage from "./components/HackathonFormPage";
 import MySubmissionsPage from "./components/MySubmissionsPage";
@@ -54,6 +55,7 @@ function AppContent() {
   if (location.pathname === "/profile") return <ProtectedRoute navigate={navigate}><MyProfile navigate={navigate} /></ProtectedRoute>;
   if (location.pathname.startsWith("/users/")) return <ProtectedRoute navigate={navigate}><PublicProfile id={location.pathname.slice("/users/".length)} navigate={navigate} /></ProtectedRoute>;
   const appNavbar = <Navbar user={user} logout={() => { logout(); navigate("/"); }} />;
+  if (location.pathname === "/dashboard") return <ProtectedRoute navigate={navigate}>{appNavbar}<DashboardPage /></ProtectedRoute>;
   if (location.pathname === "/admin") return <AdminRoute navigate={navigate}>{appNavbar}<main className="auth-page"><section className="auth-card"><h1>Admin area</h1><p>You are signed in as an administrator.</p></section></main></AdminRoute>;
   const hackathonTeamsMatch = location.pathname.match(/^\/hackathons\/([a-f\d]{24})\/teams$/i);
   const findTeammatesMatch = location.pathname.match(/^\/teams\/([a-f\d]{24})\/find-teammates$/i);

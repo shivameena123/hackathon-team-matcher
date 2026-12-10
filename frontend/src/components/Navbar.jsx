@@ -13,6 +13,7 @@ const publicLinks = [
 function isProfilePage(pathname) { return pathname === "/profile" || pathname.startsWith("/users/"); }
 function isTeamsPage(pathname) { return pathname.startsWith("/teams/"); }
 function menuItemIsActive(key, pathname) {
+  if (key === "dashboard") return pathname === "/dashboard";
   if (key === "profile") return isProfilePage(pathname);
   if (key === "teams") return isTeamsPage(pathname);
   if (key === "find-team") return pathname === "/teams/find";
@@ -57,6 +58,7 @@ function Navbar({ user, logout }) {
   }, [user]);
 
   const accountItems = user ? [
+    { key: "dashboard", label: "Dashboard", to: "/dashboard" },
     { key: "profile", label: "My Profile", to: "/profile" },
     { key: "find-team", label: "Find a team", to: "/teams/find" },
     { key: "teams", label: "My Teams", to: "/teams/mine" },
@@ -140,6 +142,7 @@ function Navbar({ user, logout }) {
         aria-current={link.section ? (location.pathname === "/" && location.hash === `#${link.section}` ? "page" : false) : link.end && location.hash ? false : undefined}
         onClick={() => { if (mobile) { setMobileOpenKey(null); requestAnimationFrame(() => mobileButtonRef.current?.focus()); } if (link.section) window.setTimeout(() => document.getElementById(link.section)?.scrollIntoView({ behavior: "smooth" }), 80); }}
       >{link.label}</NavLink>)}
+      {!mobile && user && <NavLink to="/dashboard" end className={({ isActive }) => `navbar-public-link${isActive ? " active" : ""}`} aria-current={location.pathname === "/dashboard" ? "page" : undefined}>Dashboard</NavLink>}
     </div>;
   }
 

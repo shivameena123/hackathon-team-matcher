@@ -5,6 +5,7 @@ import { addUniqueSkill, normalizedSkillKey } from "../auth/profileSkills";
 import "./hackathons.css";
 import TaskBoard from "./TaskBoard";
 import TeamRatings from "./TeamRatings";
+import { FindTeamCard, JoinRequestAction, JoinRequestDialog } from "./JoinRequestComponents";
 
 function State({ children, error, retry }) {
   return <div className={error ? "hackathon-error" : "hackathon-state"} role={error ? "alert" : undefined}>{children}{retry && <button className="hackathon-action secondary small" onClick={retry}>Try again</button>}</div>;
@@ -92,10 +93,29 @@ export function MyTeamsPage({ navigate }) {
 }
 
 export function HackathonTeamsPage({ id, navigate }) {
+  const { user } = useAuth();
   const [data, setData] = useState(null); const [error, setError] = useState("");
+  const [selectedTeam, setSelectedTeam] = useState(null); const [dialogError, setDialogError] = useState(""); const [sending, setSending] = useState(false);
   const load = () => { setData(null); setError(""); apiRequest(`/api/hackathons/${encodeURIComponent(id)}/teams`).then(setData).catch((err) => setError(err.message)); };
   useEffect(() => { let active = true; apiRequest(`/api/hackathons/${encodeURIComponent(id)}/teams`).then((result) => { if (active) setData(result); }).catch((err) => { if (active) setError(err.message); }); return () => { active = false; }; }, [id]);
-  return <main className="hackathon-page"><div className="hackathon-page-inner"><button className="hackathon-back" onClick={() => navigate("/hackathons")}>← Back to hackathons</button>{error ? <State error retry={load}>{error}</State> : !data ? <State>Loading teams…</State> : <><div className="hackathon-page-title"><div><p className="hackathon-eyebrow">BUILD WITH OTHER STUDENTS</p><h1>Teams for {data.hackathon.title}</h1><p>Explore teams and the skills they are still looking for.</p></div><button className="hackathon-action primary" onClick={() => navigate(`/teams/new?eventId=${encodeURIComponent(id)}`)}>＋ Create a team</button></div>{data.items.length ? <div className="hackathon-grid">{data.items.map((team) => <article className="hackathon-card" key={team.id}><div className="event-card-heading"><h2>{team.name}</h2><span className="mode-tag">{team.status}</span></div><p className="event-organizer">Led by {team.leaderName}</p><p>{team.memberCount} / {team.maxSize} members</p><strong>Skills still needed</strong><div className="event-chips">{team.missingSkills.length ? team.missingSkills.map((skill) => <span className="event-chip missing-chip" key={skill}>{skill}</span>) : <span>All required skills covered</span>}</div>{team.lookingForMembers && <span className="team-recruiting">Looking for members</span>}<button className="hackathon-action secondary" onClick={() => navigate(`/teams/${team.id}`)}>View team</button></article>)}</div> : <div className="hackathon-empty"><h2>No teams yet</h2><p>Be the first to start a team for this hackathon.</p><button className="hackathon-action primary" onClick={() => navigate(`/teams/new?eventId=${encodeURIComponent(id)}`)}>Create the first team</button></div>}</>}</div></main>;
+  async function sendRequest(message) {
+    if (!selectedTeam) return;
+    setSending(true); setDialogError("");
+    try {
+      const result = await apiRequest(`/api/teams/${encodeURIComponent(selectedTeam.teamId)}/join-requests`, { method: "POST", body: JSON.stringify({ message }) });
+      setData((current) => ({ ...current, items: current.items.map((item) => item.id === selectedTeam.id ? { ...item, requestStatus: "pending", requestId: result.request?.id || null } : item) }));
+      setSelectedTeam(null); window.dispatchEvent(new Event("hackmatch:join-requests-updated"));
+    } catch (err) { setDialogError(err.message || "Could not send your request."); }
+    finally { setSending(false); }
+  }
+  async function cancelRequest(team) {
+    try {
+      await apiRequest(`/api/join-requests/${encodeURIComponent(team.requestId)}/cancel`, { method: "POST", body: "{}" });
+      setData((current) => ({ ...current, items: current.items.map((item) => item.id === team.id ? { ...item, requestStatus: "none", requestId: null } : item) }));
+      window.dispatchEvent(new Event("hackmatch:join-requests-updated"));
+    } catch (err) { setError(err.message || "Could not cancel your request."); }
+  }
+  return <main className="hackathon-page"><div className="hackathon-page-inner"><button className="hackathon-back" onClick={() => navigate("/hackathons")}>← Back to hackathons</button>{error ? <State error retry={load}>{error}</State> : !data ? <State>Loading teams…</State> : <><div className="hackathon-page-title"><div><p className="hackathon-eyebrow">BUILD WITH OTHER STUDENTS</p><h1>Teams for {data.hackathon.title}</h1><p>Explore teams and the skills they are still looking for.</p></div><button className="hackathon-action primary" onClick={() => navigate(`/teams/new?eventId=${encodeURIComponent(id)}`)}>＋ Create a team</button></div>{data.items.length ? <div className="find-team-grid">{data.items.map((team) => <FindTeamCard key={team.id} team={team} loggedIn={Boolean(user)} onRequest={(selected) => { setSelectedTeam(selected); setDialogError(""); }} onCancel={cancelRequest} navigate={navigate} />)}</div> : <div className="hackathon-empty"><h2>No teams yet</h2><p>Be the first to start a team for this hackathon.</p><button className="hackathon-action primary" onClick={() => navigate(`/teams/new?eventId=${encodeURIComponent(id)}`)}>Create the first team</button></div>}</>}{selectedTeam && <JoinRequestDialog team={selectedTeam} onClose={() => setSelectedTeam(null)} onSend={sendRequest} sending={sending} error={dialogError} />}</div></main>;
 }
 
 function PreviewPanel({ candidate, preview, loading, error, onClose, onRetry, onInvite, invited }) {
@@ -330,6 +350,9 @@ export function TeamDetailPage({ id, navigate, startEditing = false }) {
   const [saving, setSaving] = useState(false);
   const [membershipBusy, setMembershipBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [joinDialogTeam, setJoinDialogTeam] = useState(null);
+  const [joinDialogError, setJoinDialogError] = useState("");
+  const [joinSending, setJoinSending] = useState(false);
   const load = useCallback(() => { setTeam(null); setError(""); apiRequest(`/api/teams/${encodeURIComponent(id)}`).then((result) => setTeam(result.team)).catch((err) => setError(err.message)); }, [id]);
   const refreshTeam = useCallback(async () => { const result = await apiRequest(`/api/teams/${encodeURIComponent(id)}`); setTeam(result.team); }, [id]);
   useEffect(() => { let active = true; apiRequest(`/api/teams/${encodeURIComponent(id)}`).then((result) => { if (active) setTeam(result.team); }).catch((err) => { if (active) setError(err.message); }); return () => { active = false; }; }, [id]);
@@ -342,6 +365,23 @@ export function TeamDetailPage({ id, navigate, startEditing = false }) {
     catch (err) { setError(err.message || "Could not update this team."); }
     finally { setMembershipBusy(false); }
   }
+  async function sendJoinRequest(optionalMessage) {
+    setJoinSending(true); setJoinDialogError("");
+    try {
+      const result = await apiRequest(`/api/teams/${encodeURIComponent(id)}/join-requests`, { method: "POST", body: JSON.stringify({ message: optionalMessage }) });
+      setTeam((current) => ({ ...current, viewer: { ...current.viewer, requestStatus: "pending", requestId: result.request?.id || null } }));
+      setJoinDialogTeam(null); window.dispatchEvent(new Event("hackmatch:join-requests-updated"));
+    } catch (err) { setJoinDialogError(err.message || "Could not send your request."); }
+    finally { setJoinSending(false); }
+  }
+  async function cancelJoinRequest() {
+    if (!team.viewer?.requestId) return;
+    try {
+      await apiRequest(`/api/join-requests/${encodeURIComponent(team.viewer.requestId)}/cancel`, { method: "POST", body: "{}" });
+      setTeam((current) => ({ ...current, viewer: { ...current.viewer, requestStatus: "none", requestId: null } }));
+      window.dispatchEvent(new Event("hackmatch:join-requests-updated"));
+    } catch (err) { setError(err.message || "Could not cancel your request."); }
+  }
   async function removeMember(member) {
     if (!window.confirm(`Remove ${member.fullName} from this team?`)) return;
     setMembershipBusy(true); setError("");
@@ -352,10 +392,12 @@ export function TeamDetailPage({ id, navigate, startEditing = false }) {
   if (error && !team) return <main className="hackathon-page"><div className="hackathon-page-inner"><State error retry={load}>{error}</State></div></main>;
   if (!team) return <main className="hackathon-page"><State>Loading team…</State></main>;
   const isLeader = team.leader?.id === user?.id;
+  const isMember = Boolean(team.viewer?.isMember || team.members.some((member) => member.id === user?.id));
   const hasRequiredSkills = team.skillCoverage.required.length > 0;
   return <main className="hackathon-page"><div className="hackathon-page-inner">
     <button className="hackathon-back" onClick={() => navigate(team.hackathon ? `/hackathons/${team.hackathon.id}/teams` : "/teams/mine")}>← Back to teams</button>
-    <div className="hackathon-page-title"><div><p className="hackathon-eyebrow">{team.hackathon?.title || "HACKATHON TEAM"}</p><h1>{team.name}</h1><p>{team.projectDescription || "This team is ready to build something together."}</p></div><div className="team-detail-heading-actions"><span className="mode-tag">{team.status}</span>{isLeader && team.status === "open" && team.memberCount < team.maxSize && <button className="hackathon-action primary" onClick={() => navigate(`/teams/${id}/find-teammates`)}>Find teammates</button>}{isLeader && team.status !== "closed" && <button type="button" className="hackathon-action reject" disabled={membershipBusy} onClick={() => teamAction("close", "Close this team and cancel its pending invitations and requests?")}>Close team</button>}{isLeader && team.status === "closed" && team.memberCount < team.maxSize && <button type="button" className="hackathon-action primary" disabled={membershipBusy} onClick={() => teamAction("reopen")}>Reopen</button>}{!isLeader && team.members.some((member) => member.id === user?.id) && <button type="button" className="hackathon-action reject" disabled={membershipBusy} onClick={() => teamAction("leave", "Leave this team? You will need another invitation or request to rejoin.")}>Leave team</button>}</div></div>
+    <div className="hackathon-page-title"><div><p className="hackathon-eyebrow">{team.hackathon?.title || "HACKATHON TEAM"}</p><h1>{team.name}</h1><p>{team.projectDescription || "This team is ready to build something together."}</p></div><div className="team-detail-heading-actions"><span className="mode-tag">{team.status}</span>{isLeader && team.status === "open" && team.memberCount < team.maxSize && <button className="hackathon-action primary" onClick={() => navigate(`/teams/${id}/find-teammates`)}>Find teammates</button>}{isLeader && team.status !== "closed" && <button type="button" className="hackathon-action reject" disabled={membershipBusy} onClick={() => teamAction("close", "Close this team and cancel its pending invitations and requests?")}>Close team</button>}{isLeader && team.status === "closed" && team.memberCount < team.maxSize && <button type="button" className="hackathon-action primary" disabled={membershipBusy} onClick={() => teamAction("reopen")}>Reopen</button>}{!isLeader && isMember && <button type="button" className="hackathon-action reject" disabled={membershipBusy} onClick={() => teamAction("leave", "Leave this team? You will need another invitation or request to rejoin.")}>Leave team</button>}</div></div>
+    {isMember ? <div className="team-join-banner"><span className="join-team-status is-member">You are in this team</span></div> : <div className="team-join-banner"><JoinRequestAction team={{ id: team.id, name: team.name, memberCount: team.memberCount, maxSize: team.maxSize, status: team.status, lookingForMembers: team.lookingForMembers, ...team.viewer }} onRequest={setJoinDialogTeam} onCancel={cancelJoinRequest} /></div>}
     {error && <div className="hackathon-error" role="alert">{error}</div>}{message && <div className="hackathon-success" role="status">{message}</div>}
     <div className="team-detail-grid"><section className="hackathon-card"><div className="event-card-heading"><h2>Team members</h2><span>{team.memberCount}/{team.maxSize}</span></div>{team.members.map((member) => <article className="team-member-row" key={member.id}><div className="team-avatar">{member.fullName?.slice(0, 1).toUpperCase()}</div><div><strong>{member.fullName}</strong><p>{member.year ? `Year ${member.year}` : "Student"}{member.branch ? ` · ${member.branch}` : ""} · {member.availability || "availability not set"}</p>{member.email && <a className="team-member-email" href={`mailto:${member.email}`}>{member.email}</a>}<div className="event-chips">{member.skills.map((skill) => <span className="event-chip theme-chip" key={skill}>{skill}</span>)}</div></div>{member.id === team.leader?.id ? <span className="team-leader-tag">Leader</span> : isLeader && <button type="button" className="hackathon-action reject small" disabled={membershipBusy} onClick={() => removeMember(member)}>Remove</button>}</article>)}</section>
       <section className="hackathon-card"><h2>Skill coverage</h2><p>{hasRequiredSkills ? `${team.skillCoverage.available.length} of ${team.skillCoverage.required.length} requested skills are covered.` : "No required skills added yet"}</p>{hasRequiredSkills ? <><div className="team-coverage-section"><strong>Already in the team</strong><div className="event-chips">{team.skillCoverage.available.length ? team.skillCoverage.available.map((skill) => <span className="event-chip skill-chip" key={skill}>{skill}</span>) : <span>No required skills covered yet</span>}</div></div><div className="team-coverage-section"><strong>Still needed</strong><div className="event-chips">{team.skillCoverage.missing.length ? team.skillCoverage.missing.map((skill) => <span className="event-chip missing-chip" key={skill}>{skill}</span>) : <span>All requested skills are covered</span>}</div></div></> : <p className="team-coverage-empty">Add the skills this project needs to see what your team covers and what is missing.</p>}{isLeader && <div className="team-leader-actions"><button className="hackathon-action secondary" onClick={() => setEditing(!editing)}>{editing ? "Cancel edit" : "Edit team"}</button>{!hasRequiredSkills && <small className="requirement-edit-hint">You can also use Suggest skills when you edit the team.</small>}<button className="hackathon-action reject" onClick={remove}>Delete team</button></div>}</section>
@@ -364,6 +406,7 @@ export function TeamDetailPage({ id, navigate, startEditing = false }) {
     {(isLeader || team.members.some((member) => member.id === user?.id)) && <TaskBoard team={team} user={user} isLeader={isLeader} />}
     {team.members.some((member) => member.id === user?.id) && <TeamRatings teamId={id} />}
     <JoinRequestsSection teamId={id} visible={isLeader} onAccepted={refreshTeam} />
+    {joinDialogTeam && <JoinRequestDialog team={joinDialogTeam} onClose={() => setJoinDialogTeam(null)} onSend={sendJoinRequest} sending={joinSending} error={joinDialogError} />}
     {editing && isLeader && <form className="hackathon-form-card team-edit-form" onSubmit={save}><div className="hackathon-form-grid"><label className="hackathon-form-field">Team name<input value={team.name} onChange={(event) => setTeam({ ...team, name: event.target.value })} maxLength="80" required /></label><label className="hackathon-form-field">Maximum members<input type="number" min={team.memberCount} max="10" value={team.maxSize} onChange={(event) => setTeam({ ...team, maxSize: event.target.value })} required /></label><label className="hackathon-form-field field-span">Project idea<textarea value={team.projectDescription} onChange={(event) => setTeam({ ...team, projectDescription: event.target.value })} maxLength="1000" /></label><RequirementSuggestions description={team.projectDescription} eventId={team.hackathon?.id} skills={team.requiredSkills} setSkills={(requiredSkills) => setTeam((current) => ({ ...current, requiredSkills }))} /><SkillChips skills={team.requiredSkills} setSkills={(requiredSkills) => setTeam({ ...team, requiredSkills })} /><label className="team-checkbox"><input type="checkbox" checked={team.lookingForMembers} onChange={(event) => setTeam({ ...team, lookingForMembers: event.target.checked })} /> Looking for members</label></div><div className="hackathon-form-submit"><span>Updates are visible to the team.</span><button className="hackathon-action primary" disabled={saving}>{saving ? "Saving…" : "Save changes"}</button></div></form>}
   </div></main>;
 }

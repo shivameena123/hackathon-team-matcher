@@ -5,6 +5,7 @@ import jwt from "jsonwebtoken";
 import Hackathon from "../src/models/Hackathon.js";
 import Student from "../src/models/Student.js";
 import Team from "../src/models/Team.js";
+import JoinRequest from "../src/models/JoinRequest.js";
 import teamRoutes from "../src/routes/teamRoutes.js";
 import hackathonRoutes from "../src/routes/hackathonRoutes.js";
 
@@ -17,7 +18,7 @@ const user = { _id: userId, id: userId, fullName: "Sachin Demo", email: "sachin@
 const other = { _id: otherId, id: otherId, fullName: "Riya Demo", email: "riya@example.com", role: "student", skills: ["Mongo", "UI design"], year: 3, availability: "busy" };
 const event = { _id: eventId, name: "Demo Hackathon", status: "approved", teamSizeMin: 2, teamSizeMax: 5, startDate: new Date("2027-01-01"), endDate: new Date("2027-01-02"), mode: "online" };
 const app = express(); app.use(express.json()); app.use("/api/teams", teamRoutes); app.use("/api/hackathons", hackathonRoutes);
-const server = app.listen(0); let url; let originals; let teams;
+const server = app.listen(0); let url; let originals; let teams; let requests;
 const copy = (record) => record ? Object.fromEntries(Object.entries(record).filter(([key]) => !["save", "deleteOne"].includes(key))) : null;
 function makeTeam(data) {
   const record = { _id: teamId, createdAt: new Date(), ...data };
@@ -35,14 +36,14 @@ function teamFind(query = {}) {
     if (query.$or && !query.$or.some((item) => item.leaderId && String(item.leaderId) === String(query.$or[0].leaderId) && String(team.leaderId) === String(item.leaderId) || item.members && team.members.some((id) => String(id) === String(item.members)))) return false;
     return true;
   });
-  return { sort() { return this; }, lean() { return Promise.resolve(found.map(copy)); } };
+  return { sort() { return this; }, select() { return this; }, lean() { return Promise.resolve(found.map(copy)); } };
 }
 function token(id = userId) { return jwt.sign({ sub: id }, process.env.JWT_SECRET); }
 async function post(path, body, id = userId) { return fetch(`${url}${path}`, { method: "POST", headers: { authorization: `Bearer ${token(id)}`, "content-type": "application/json" }, body: JSON.stringify(body) }); }
 
 before(() => {
   url = `http://127.0.0.1:${server.address().port}`;
-  originals = { studentFindById: Student.findById, studentFind: Student.find, hackathonFindById: Hackathon.findById, hackathonFind: Hackathon.find, teamFindOne: Team.findOne, teamFind: Team.find, teamFindById: Team.findById, teamCreate: Team.create };
+  originals = { studentFindById: Student.findById, studentFind: Student.find, hackathonFindById: Hackathon.findById, hackathonFind: Hackathon.find, teamFindOne: Team.findOne, teamFind: Team.find, teamFindById: Team.findById, teamCreate: Team.create, joinFindOne: JoinRequest.findOne, joinFind: JoinRequest.find };
   Student.findById = async (id) => String(id) === otherId ? other : String(id) === userId ? user : String(id) === "64c000000000000000000099" ? { _id: "64c000000000000000000099", fullName: "Outside Student", role: "student", email: "outside@example.com" } : null;
   Student.find = (query) => queryFor([user, other].filter((student) => query._id.$in.some((id) => String(id) === String(student._id))));
   Hackathon.findById = (id) => queryFor(String(id) === eventId ? event : null);
@@ -57,9 +58,11 @@ before(() => {
     }
     const record = makeTeam(data); teams.set(String(record._id), record); return record;
   };
+  JoinRequest.findOne = (filter) => queryFor(requests.find((item) => String(item.teamId) === String(filter.teamId) && String(item.studentId) === String(filter.studentId) && item.status === filter.status) || null);
+  JoinRequest.find = (filter = {}) => queryFor(requests.filter((item) => String(item.studentId) === String(filter.studentId) && item.status === filter.status && filter.teamId.$in.some((id) => String(id) === String(item.teamId))));
 });
-after(async () => { server.close(); Object.assign(Student, { findById: originals.studentFindById, find: originals.studentFind }); Object.assign(Hackathon, { findById: originals.hackathonFindById, find: originals.hackathonFind }); Object.assign(Team, { findOne: originals.teamFindOne, find: originals.teamFind, findById: originals.teamFindById, create: originals.teamCreate }); });
-beforeEach(() => { teams = new Map(); });
+after(async () => { server.close(); Object.assign(Student, { findById: originals.studentFindById, find: originals.studentFind }); Object.assign(Hackathon, { findById: originals.hackathonFindById, find: originals.hackathonFind }); Object.assign(Team, { findOne: originals.teamFindOne, find: originals.teamFind, findById: originals.teamFindById, create: originals.teamCreate }); Object.assign(JoinRequest, { findOne: originals.joinFindOne, find: originals.joinFind }); });
+beforeEach(() => { teams = new Map(); requests = []; });
 
 const validBody = { eventId, name: "Build Crew", projectDescription: "An accessible campus app", requiredSkills: ["ReactJS", "react", "NodeJS", "Mongo"], maxSize: 4, lookingForMembers: true, leaderId: otherId, members: [otherId], status: "closed" };
 
@@ -106,6 +109,8 @@ test("team detail shows email only to team members and keeps coverage alias-awar
     const outsiderResponse = await fetch(`${url}/api/teams/${teamId}`, { headers: { authorization: `Bearer ${token("64c000000000000000000099")}` } });
     const outsider = await outsiderResponse.json();
     assert.ok(outsider.team.members.every((member) => !("email" in member)));
+    assert.equal(outsider.team.viewer.isMember, false);
+    assert.equal(outsider.team.viewer.myTeamForEvent, false);
   } finally { user.skills = ["ReactJS", "NodeJS"]; }
 });
 
@@ -124,5 +129,20 @@ test("hackathon team list hides email and returns a safe summary", async () => {
   const body = await response.json();
   assert.equal(response.status, 200);
   assert.equal(body.items[0].leaderName, user.fullName);
+  assert.deepEqual(body.items[0].fit.matchedSkills, []);
+  assert.equal(body.items[0].requestStatus, "none");
+  assert.ok(!JSON.stringify(body).includes("@example.com"));
+});
+
+test("hackathon team list returns only the signed-in student's join state and matching skills", async () => {
+  await post("/api/teams", validBody);
+  requests.push({ _id: "77c000000000000000000011", teamId, studentId: otherId, status: "pending", expiresAt: new Date(Date.now() + 86400000) });
+  const response = await fetch(`${url}/api/hackathons/${eventId}/teams`, { headers: { authorization: `Bearer ${token(otherId)}` } });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.items[0].requestStatus, "pending");
+  assert.equal(body.items[0].requestId, requests[0]._id);
+  assert.deepEqual(body.items[0].fit.matchedSkills, ["MongoDB"]);
+  assert.equal(body.items[0].availability, "busy");
   assert.ok(!JSON.stringify(body).includes("@example.com"));
 });

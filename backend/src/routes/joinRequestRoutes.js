@@ -54,24 +54,24 @@ router.get("/teams/open", requireAuth, readLimiter, async (request, response) =>
   try {
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const eventFilter = { status: "approved", startDate: { $gte: today }, ...(request.query.eventId ? { _id: request.query.eventId } : {}) };
-    const events = await Hackathon.find(eventFilter).select("name startDate").lean();
-    if (!events.length) return response.json({ items: [], page, limit, total: 0, pages: 0 });
+    const events = await Hackathon.find(eventFilter).select("name startDate endDate").lean();
+    if (!events.length) return response.json({ items: [], page, limit, total: 0, pages: 0, meta: { reason: "noTeams" } });
     const eventMap = new Map(events.map((event) => [String(event._id), event]));
     const eventIds = events.map((event) => event._id);
     const teamFilter = { eventId: { $in: eventIds }, status: "recruiting" };
     if (query) teamFilter.projectDescription = { $regex: query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
     const [allEventTeams, openTeams] = await Promise.all([
-      Team.find({ eventId: { $in: eventIds } }).select("_id eventId leaderId members").lean(),
+      Team.find({ eventId: { $in: eventIds } }).select("_id eventId leaderId members status maxSize").lean(),
       Team.find(teamFilter).lean(),
     ]);
     const occupiedEventIds = new Set(allEventTeams.filter((team) => members(team).some((studentId) => sameId(studentId, request.user._id))).map((team) => String(team.eventId)));
     const candidateTeams = openTeams.filter((team) => !occupiedEventIds.has(String(team.eventId)) && members(team).length < Number(team.maxSize || 4));
     const [profiles, pendingRequests] = await Promise.all([
       teamMemberProfiles(candidateTeams),
-      candidateTeams.length ? JoinRequest.find({ studentId: request.user._id, teamId: { $in: candidateTeams.map((team) => team._id) }, status: "pending", expiresAt: { $gt: new Date() } }).select("teamId").lean() : [],
+      candidateTeams.length ? JoinRequest.find({ studentId: request.user._id, teamId: { $in: candidateTeams.map((team) => team._id) }, status: "pending", expiresAt: { $gt: new Date() } }).select("_id teamId").lean() : [],
     ]);
     const profilesById = new Map(profiles.map((profile) => [String(profile._id), profile]));
-    const pendingTeamIds = new Set(pendingRequests.map((item) => String(item.teamId)));
+    const pendingByTeam = new Map(pendingRequests.map((item) => [String(item.teamId), item]));
     const ownSkillKeys = new Set(normalizeSkills(request.user.skills).map(skillComparisonKey));
     const items = candidateTeams.map((team) => {
       const teamMembers = members(team).map((id) => profilesById.get(String(id))).filter(Boolean);
@@ -86,12 +86,28 @@ router.get("/teams/open", requireAuth, readLimiter, async (request, response) =>
         leaderName: leader?.fullName || "Team leader", memberCount, maxSize: team.maxSize,
         requiredSkills: normalizeSkills(team.requiredSkills), missingSkills,
         fit: { matchedSkills, percent: missingSkills.length ? Math.round(matchedSkills.length / missingSkills.length * 100) : 0 },
-        requestStatus: pendingTeamIds.has(String(team._id)) ? "pending" : "none", createdAt: team.createdAt,
+        requestStatus: pendingByTeam.has(String(team._id)) ? "pending" : "none",
+        requestId: pendingByTeam.has(String(team._id)) ? String(pendingByTeam.get(String(team._id))._id) : null,
+        isMember: false, myTeamForEvent: false, availability: request.user.availability || null, isStudent: true,
+        eventEnded: Boolean(event?.endDate && new Date(event.endDate) < new Date()), status: "open", lookingForMembers: true,
+        createdAt: team.createdAt,
       };
     }).filter((item) => !querySkill || item.missingSkills.some((skill) => skillComparisonKey(skill) === querySkill))
       .sort((left, right) => right.fit.percent - left.fit.percent || new Date(right.createdAt || 0) - new Date(left.createdAt || 0));
     const total = items.length;
-    return response.json({ items: items.slice((page - 1) * limit, page * limit), page, limit, total, pages: Math.ceil(total / limit) });
+    const responseBody = { items: items.slice((page - 1) * limit, page * limit), page, limit, total, pages: Math.ceil(total / limit) };
+    if (items.length === 0) {
+      const selectedEventAlreadyJoined = Boolean(request.query.eventId && occupiedEventIds.has(String(request.query.eventId)));
+      const hasAnyTeams = allEventTeams.length > 0;
+      const hasOpenTeams = allEventTeams.some((team) => team.status === "recruiting" && members(team).length < Number(team.maxSize || 4));
+      const reason = selectedEventAlreadyJoined ? "alreadyInTeam"
+        : !hasAnyTeams ? "noTeams"
+          : !hasOpenTeams ? "allFull"
+            : request.user.availability === "busy" ? "profileBusy"
+              : "filtered";
+      responseBody.meta = { reason };
+    }
+    return response.json(responseBody);
   } catch (error) { return sendError(response, error, "GET /api/teams/open"); }
 });
 
