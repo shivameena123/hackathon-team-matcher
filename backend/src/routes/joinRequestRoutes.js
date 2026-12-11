@@ -6,10 +6,12 @@ import JoinRequest from "../models/JoinRequest.js";
 import Student from "../models/Student.js";
 import Team from "../models/Team.js";
 import { requireAuth } from "../middleware/auth.js";
-import { collectTakenStudentIds, findMissingSkills, membersForMatching } from "../services/matchingService.js";
+import { findMissingSkills, membersForMatching } from "../services/matchingService.js";
 import { joinTeam, leaveTeam } from "../services/teamMembership.js";
 import { normalizeSkills, skillComparisonKey } from "../utils/skills.js";
 import { logRouteError } from "../utils/routeErrors.js";
+import { findStudentTeamForSlot, studentHasTeamForSlot } from "../services/teamSlots.js";
+import { eventCompatibility } from "../services/eventCompatibility.js";
 
 const router = Router();
 const validId = (id) => /^[a-f\d]{24}$/i.test(String(id || ""));
@@ -34,9 +36,8 @@ function sendError(response, error, route) {
   logRouteError(route, error);
   return response.status(500).json({ message: "Could not complete this request." });
 }
-async function eligibleForEvent(team, studentId) {
-  const eventTeams = await Team.find({ eventId: team.eventId }).select("leaderId members").lean();
-  return !collectTakenStudentIds(eventTeams).includes(String(studentId));
+async function eligibleForSlot(team, studentId) {
+  return !(await findStudentTeamForSlot(studentId, team, Team));
 }
 async function teamMemberProfiles(teams) {
   const ids = [...new Set(teams.flatMap(members).map(String))];
@@ -51,21 +52,34 @@ router.get("/teams/open", requireAuth, readLimiter, async (request, response) =>
   const query = typeof request.query.q === "string" ? request.query.q.trim().slice(0, 100) : "";
   const querySkill = typeof request.query.skill === "string" ? skillComparisonKey(request.query.skill) : "";
   if (request.query.eventId && !validId(request.query.eventId)) return response.status(400).json({ message: "Choose a valid hackathon." });
+  if (request.query.problemStatementId && !validId(request.query.problemStatementId)) return response.status(400).json({ message: "Choose a valid problem statement." });
+  if (request.query.problemStatementId && !request.query.eventId) return response.status(400).json({ message: "Choose a hackathon before choosing a problem statement." });
   try {
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const eventFilter = { status: "approved", startDate: { $gte: today }, ...(request.query.eventId ? { _id: request.query.eventId } : {}) };
-    const events = await Hackathon.find(eventFilter).select("name startDate endDate").lean();
-    if (!events.length) return response.json({ items: [], page, limit, total: 0, pages: 0, meta: { reason: "noTeams" } });
+    const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (typeof request.query.city === "string" && request.query.city.trim()) eventFilter.city = new RegExp(`^${escapeRegExp(request.query.city.trim())}$`, "i");
+    if (typeof request.query.state === "string" && request.query.state.trim()) eventFilter.state = new RegExp(`^${escapeRegExp(request.query.state.trim())}$`, "i");
+    if (typeof request.query.mode === "string" && request.query.mode.trim()) {
+      const mode = request.query.mode.trim().toLowerCase();
+      if (!["online", "in-person", "hybrid"].includes(mode)) return response.status(400).json({ message: "Choose a valid event mode." });
+      eventFilter.mode = mode;
+    }
+    const events = await Hackathon.find(eventFilter).select("name startDate endDate mode location city state country problemStatements").lean();
+    if (!events.length) return response.json({ items: [], page, limit, total: 0, pages: 0, problemCounts: [], meta: { reason: "noTeams" } });
+    const selectedEvent = request.query.eventId ? events[0] : null;
+    if (request.query.problemStatementId && !(selectedEvent?.problemStatements || []).some((problem) => sameId(problem._id, request.query.problemStatementId))) return response.status(400).json({ message: "Choose a problem statement from this hackathon." });
     const eventMap = new Map(events.map((event) => [String(event._id), event]));
     const eventIds = events.map((event) => event._id);
     const teamFilter = { eventId: { $in: eventIds }, status: "recruiting" };
+    if (request.query.problemStatementId) teamFilter.problemStatementId = request.query.problemStatementId;
     if (query) teamFilter.projectDescription = { $regex: query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
     const [allEventTeams, openTeams] = await Promise.all([
-      Team.find({ eventId: { $in: eventIds } }).select("_id eventId leaderId members status maxSize").lean(),
+      Team.find({ eventId: { $in: eventIds } }).select("_id eventId problemStatementId leaderId members status maxSize").lean(),
       Team.find(teamFilter).lean(),
     ]);
-    const occupiedEventIds = new Set(allEventTeams.filter((team) => members(team).some((studentId) => sameId(studentId, request.user._id))).map((team) => String(team.eventId)));
-    const candidateTeams = openTeams.filter((team) => !occupiedEventIds.has(String(team.eventId)) && members(team).length < Number(team.maxSize || 4));
+    const occupiedSlots = allEventTeams.filter((team) => members(team).some((studentId) => sameId(studentId, request.user._id)));
+    const candidateTeams = openTeams.filter((team) => !studentHasTeamForSlot(request.user._id, team, occupiedSlots) && members(team).length < Number(team.maxSize || 4));
     const [profiles, pendingRequests] = await Promise.all([
       teamMemberProfiles(candidateTeams),
       candidateTeams.length ? JoinRequest.find({ studentId: request.user._id, teamId: { $in: candidateTeams.map((team) => team._id) }, status: "pending", expiresAt: { $gt: new Date() } }).select("_id teamId").lean() : [],
@@ -78,12 +92,16 @@ router.get("/teams/open", requireAuth, readLimiter, async (request, response) =>
       const missingSkills = findMissingSkills(team, teamMembers);
       const matchedSkills = missingSkills.filter((skill) => ownSkillKeys.has(skillComparisonKey(skill)));
       const event = eventMap.get(String(team.eventId));
+      const compatibility = eventCompatibility(request.user, event || {});
+      const problemStatement = (event?.problemStatements || []).find((problem) => sameId(problem._id, team.problemStatementId));
       const leader = profilesById.get(String(team.leaderId));
       const memberCount = members(team).length;
       return {
         teamId: String(team._id), name: nameOf(team), projectDescription: String(team.projectDescription || "").slice(0, 220),
         event: { id: String(team.eventId), name: event?.name || "Hackathon" }, eventId: String(team.eventId), eventName: event?.name || "Hackathon",
-        leaderName: leader?.fullName || "Team leader", memberCount, maxSize: team.maxSize,
+        eventCompatibility: compatibility,
+        problemStatement: problemStatement ? { id: String(problemStatement._id), title: problemStatement.title } : null,
+        leaderId: String(team.leaderId), leaderName: leader?.fullName || "Team leader", memberCount, maxSize: team.maxSize,
         requiredSkills: normalizeSkills(team.requiredSkills), missingSkills,
         fit: { matchedSkills, percent: missingSkills.length ? Math.round(matchedSkills.length / missingSkills.length * 100) : 0 },
         requestStatus: pendingByTeam.has(String(team._id)) ? "pending" : "none",
@@ -92,12 +110,14 @@ router.get("/teams/open", requireAuth, readLimiter, async (request, response) =>
         eventEnded: Boolean(event?.endDate && new Date(event.endDate) < new Date()), status: "open", lookingForMembers: true,
         createdAt: team.createdAt,
       };
-    }).filter((item) => !querySkill || item.missingSkills.some((skill) => skillComparisonKey(skill) === querySkill))
+    }).filter((item) => (!querySkill || item.missingSkills.some((skill) => skillComparisonKey(skill) === querySkill)) && (request.query.attend !== "true" || item.eventCompatibility.status !== "cannot_travel"))
       .sort((left, right) => right.fit.percent - left.fit.percent || new Date(right.createdAt || 0) - new Date(left.createdAt || 0));
     const total = items.length;
-    const responseBody = { items: items.slice((page - 1) * limit, page * limit), page, limit, total, pages: Math.ceil(total / limit) };
+    const problemCounts = selectedEvent ? (selectedEvent.problemStatements || []).map((problem) => ({ id: String(problem._id), title: problem.title, openTeamsCount: allEventTeams.filter((team) => sameId(team.problemStatementId, problem._id) && team.status === "recruiting" && members(team).length < Number(team.maxSize || 4)).length })) : [];
+    const responseBody = { items: items.slice((page - 1) * limit, page * limit), page, limit, total, pages: Math.ceil(total / limit), problemCounts };
     if (items.length === 0) {
-      const selectedEventAlreadyJoined = Boolean(request.query.eventId && occupiedEventIds.has(String(request.query.eventId)));
+      const selectedSlotTeam = request.query.problemStatementId ? { eventId: request.query.eventId, problemStatementId: request.query.problemStatementId } : { eventId: request.query.eventId, problemStatementId: null };
+      const selectedEventAlreadyJoined = Boolean(request.query.eventId && studentHasTeamForSlot(request.user._id, selectedSlotTeam, allEventTeams));
       const hasAnyTeams = allEventTeams.length > 0;
       const hasOpenTeams = allEventTeams.some((team) => team.status === "recruiting" && members(team).length < Number(team.maxSize || 4));
       const reason = selectedEventAlreadyJoined ? "alreadyInTeam"
@@ -105,7 +125,7 @@ router.get("/teams/open", requireAuth, readLimiter, async (request, response) =>
           : !hasOpenTeams ? "allFull"
             : request.user.availability === "busy" ? "profileBusy"
               : "filtered";
-      responseBody.meta = { reason };
+      responseBody.meta = { reason, ...(reason === "alreadyInTeam" ? { message: "You already have a team for this hackathon." } : {}) };
     }
     return response.json(responseBody);
   } catch (error) { return sendError(response, error, "GET /api/teams/open"); }
@@ -120,7 +140,7 @@ router.post("/teams/:id/join-requests", requireAuth, joinLimiter, async (request
     if (team.status !== "recruiting" || teamMembers.length >= Number(team.maxSize || 4)) return response.status(400).json({ message: "This team is full or closed." });
     if (teamMembers.some((member) => sameId(member, request.user._id))) return response.status(400).json({ message: "You already belong to this team." });
     if (request.user.availability !== "available" || request.user.role === "admin") return response.status(400).json({ message: "Your account is not eligible to request a team right now." });
-    if (!(await eligibleForEvent(team, request.user._id))) return response.status(400).json({ message: "You already belong to a team for this hackathon." });
+    if (!(await eligibleForSlot(team, request.user._id))) return response.status(400).json({ message: "You already belong to a team for this hackathon." });
     const message = cleanMessage(request.body?.message);
     const now = new Date();
     await JoinRequest.updateMany({ studentId: request.user._id, status: "pending", expiresAt: { $lte: now } }, { $set: { status: "expired", respondedAt: now } });
@@ -139,20 +159,23 @@ router.get("/teams/:id/join-requests", requireAuth, readLimiter, async (request,
     if (!sameId(team.leaderId, request.user._id)) return response.status(403).json({ message: "Only the team leader can view join requests." });
     const now = new Date();
     await JoinRequest.updateMany({ teamId: team._id, status: "pending", expiresAt: { $lte: now } }, { $set: { status: "expired", respondedAt: now } });
-    const [requests, teamProfiles] = await Promise.all([
+    const [requests, teamProfiles, hackathon] = await Promise.all([
       JoinRequest.find({ teamId: team._id }).sort({ status: 1, createdAt: -1 }).lean(),
       teamMemberProfiles([team]),
+      Hackathon.findById(team.eventId).select("problemStatements").lean(),
     ]);
     const requesterProfiles = requests.length ? await Student.find({ _id: { $in: requests.map((item) => item.studentId) } }).select("fullName year branch skills").lean() : [];
     const profileById = new Map(requesterProfiles.map((profile) => [String(profile._id), profile]));
     const missing = findMissingSkills(team, teamProfiles);
+    const problem = (hackathon?.problemStatements || []).find((entry) => sameId(entry._id, team.problemStatementId));
+    const problemStatement = problem ? { id: String(problem._id), title: problem.title } : null;
     const items = requests.map((item) => {
       const student = profileById.get(String(item.studentId));
       const own = new Set(normalizeSkills(student?.skills).map(skillComparisonKey));
-      return { id: String(item._id), status: item.status, message: item.message || "", createdAt: dateIso(item.createdAt), expiresAt: dateIso(item.expiresAt), respondedAt: dateIso(item.respondedAt), student: student ? { id: String(student._id), fullName: student.fullName, year: student.year ?? null, branch: student.branch || "" } : null, matchedSkills: missing.filter((skill) => own.has(skillComparisonKey(skill))) };
+      return { id: String(item._id), status: item.status, message: item.message || "", createdAt: dateIso(item.createdAt), expiresAt: dateIso(item.expiresAt), respondedAt: dateIso(item.respondedAt), problemStatement, student: student ? { id: String(student._id), fullName: student.fullName, year: student.year ?? null, branch: student.branch || "" } : null, matchedSkills: missing.filter((skill) => own.has(skillComparisonKey(skill))) };
     });
     items.sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending") || new Date(b.createdAt) - new Date(a.createdAt));
-    return response.json({ items });
+    return response.json({ problemStatement, items });
   } catch (error) { return sendError(response, error, "GET /api/teams/:id/join-requests"); }
 });
 
@@ -163,14 +186,20 @@ router.get("/join-requests/mine", requireAuth, readLimiter, async (request, resp
     const requests = await JoinRequest.find({ studentId: request.user._id }).sort({ status: 1, createdAt: -1 }).lean();
     if (!requests.length) return response.json({ items: [] });
     const [teams, events] = await Promise.all([
-      Team.find({ _id: { $in: requests.map((item) => item.teamId) } }).select("name projectName projectDescription requiredSkills members leaderId maxSize").lean(),
-      Hackathon.find({ _id: { $in: requests.map((item) => item.eventId) } }).select("name").lean(),
+      Team.find({ _id: { $in: requests.map((item) => item.teamId) } }).select("name projectName projectDescription requiredSkills members leaderId maxSize problemStatementId").lean(),
+      Hackathon.find({ _id: { $in: requests.map((item) => item.eventId) } }).select("name problemStatements").lean(),
     ]);
+    const leaderIds = [...new Set(teams.map((team) => String(team.leaderId)))];
+    const leaders = leaderIds.length ? await Student.find({ _id: { $in: leaderIds } }).select("fullName").lean() : [];
     const teamMap = new Map(teams.map((team) => [String(team._id), team]));
     const eventMap = new Map(events.map((event) => [String(event._id), event]));
+    const leaderMap = new Map(leaders.map((student) => [String(student._id), student]));
     const items = requests.map((item) => {
       const team = teamMap.get(String(item.teamId));
-      return { id: String(item._id), status: item.status, message: item.message || "", createdAt: dateIso(item.createdAt), expiresAt: dateIso(item.expiresAt), respondedAt: dateIso(item.respondedAt), team: team ? { id: String(team._id), name: nameOf(team) } : null, eventName: eventMap.get(String(item.eventId))?.name || "Hackathon" };
+      const event = eventMap.get(String(item.eventId));
+      const problem = (event?.problemStatements || []).find((entry) => sameId(entry._id, team?.problemStatementId));
+      const leader = team && leaderMap.get(String(team.leaderId));
+      return { id: String(item._id), status: item.status, message: item.message || "", createdAt: dateIso(item.createdAt), expiresAt: dateIso(item.expiresAt), respondedAt: dateIso(item.respondedAt), team: team ? { id: String(team._id), name: nameOf(team), problemStatement: problem ? { id: String(problem._id), title: problem.title } : null, leaderId: String(team.leaderId), leaderName: leader?.fullName || "Team leader" } : null, problemStatement: problem ? { id: String(problem._id), title: problem.title } : null, eventName: event?.name || "Hackathon" };
     });
     items.sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending") || new Date(b.createdAt) - new Date(a.createdAt));
     return response.json({ items });
@@ -200,7 +229,7 @@ async function respondToJoinRequest(request, response, action) {
     }
     const student = await Student.findById(joinRequest.studentId).select("_id availability role").lean();
     if (!student || student.availability !== "available" || student.role === "admin") return response.status(400).json({ message: "This student is no longer eligible to join." });
-    if (!(await eligibleForEvent(team, joinRequest.studentId))) return response.status(400).json({ message: "This student already belongs to another team for this hackathon." });
+    if (!(await eligibleForSlot(team, joinRequest.studentId))) return response.status(400).json({ message: "This student already belongs to another team for this hackathon." });
     let accepted;
     const result = await joinTeam({ team, studentId: student._id, joinRequestId: joinRequest._id, finalize: async () => {
       accepted = await JoinRequest.findOneAndUpdate({ _id: joinRequest._id, status: "pending", expiresAt: { $gt: now } }, { $set: { status: "accepted", respondedAt: now } }, { returnDocument: "after" }).lean();

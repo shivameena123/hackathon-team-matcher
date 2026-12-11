@@ -53,6 +53,8 @@ function AppContent() {
     return <><AuthPage mode={location.pathname === "/signup" ? "signup" : "login"} navigate={navigate} returnTo={returnTo} />{location.state?.message && <div className="auth-toast" role="status">{location.state.message}</div>}</>;
   }
   if (location.pathname === "/profile") return <ProtectedRoute navigate={navigate}><MyProfile navigate={navigate} /></ProtectedRoute>;
+  const studentProfileMatch = location.pathname.match(/^\/students\/([a-f\d]{24})$/i);
+  if (studentProfileMatch) return <ProtectedRoute navigate={navigate}><PublicProfile id={studentProfileMatch[1]} navigate={navigate} /></ProtectedRoute>;
   if (location.pathname.startsWith("/users/")) return <ProtectedRoute navigate={navigate}><PublicProfile id={location.pathname.slice("/users/".length)} navigate={navigate} /></ProtectedRoute>;
   const appNavbar = <Navbar user={user} logout={() => { logout(); navigate("/"); }} />;
   if (location.pathname === "/dashboard") return <ProtectedRoute navigate={navigate}>{appNavbar}<DashboardPage /></ProtectedRoute>;

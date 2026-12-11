@@ -13,23 +13,30 @@ This document records the current Mongoose models and explains which app feature
 | `passwordHash` | string, hidden by default | Password hash only; never store a plain password |
 | `role` | `student` or `admin` | Account permission level; defaults to `student` |
 | `isDemo` | boolean | Marks generated sample records for safe cleanup |
-| `college`, `year` | string / number | Basic student details |
+| `college`, `year`, `branch` | string / number | Basic student details |
+| `homeCity`, `homeState`, `country` | strings | Public location for event compatibility |
+| `bio`, `linkedinUrl` | strings | Public introduction and safe HTTPS link |
 | `skills` | array of strings | Declared technical and non-technical skills |
 | `interests` | array of strings | Project and hackathon interests |
 | `preferredRoles` | array of strings | Roles the student wants to take |
+| `participationModes`, `travelPreference`, `preferredLocations`, `canContributeToCosts` | array / enum / array / boolean | Event participation and travel preferences; compatibility only, never matching score |
 | `availability` | `available` or `busy` | Whether the student is currently open to teammates |
 | `projects` | array of subdocuments | Project title, description, technologies, contribution and public links |
 | `createdAt`, `updatedAt` | dates | Record timestamps |
 
 ### `hackathons`
 
-Fields include `name`, `organizer`, `description`, `themes`, `requiredSkills`, `mode` (online, in-person or hybrid), `location`, `startDate`, `endDate`, `teamSizeMin`, `teamSizeMax`, `registrationLink`, `registrationDeadline`, `createdBy`, `reviewedBy`, `reviewedAt`, `rejectionReason`, `source`, `originalEmailText`, `isDemo` and `status`. Status is `pending`, `approved` or `rejected`; new events default to `pending`. `registrationLink` is the one registration-link field.
+Fields include `name`, `organizer`, `description`, `themes`, `requiredSkills`, `problemStatements`, `mode` (online, in-person or hybrid), `location`, `city`, `state`, `country`, `startDate`, `endDate`, `teamSizeMin`, `teamSizeMax`, `registrationLink`, `registrationDeadline`, `createdBy`, `reviewedBy`, `reviewedAt`, `rejectionReason`, `source`, `originalEmailText`, `isDemo` and `status`. Status is `pending`, `approved` or `rejected`; new events default to `pending`. `registrationLink` is the one registration-link field.
+
+`problemStatements` has at most 20 subdocuments. Each has its own stable `_id`, a required trimmed title (1–120 characters), an optional plain-text description (up to 1,000 characters), and up to 10 suggested skills normalized by the shared skill helper. Events with no problem statements continue to support general teams.
 
 Event details will initially be entered manually. The app will link to the organiser's registration page; it will not synchronize external registration data.
 
 ### `teams`
 
-Current fields include `eventId`, `leaderId`, `members` (including the leader), `name`, `projectDescription`, `requiredSkills`, `maxSize`, `lookingForMembers`, `status` and timestamps. These are the names used by current API code. New code must not introduce duplicate legacy fields such as `memberIds` or `capacity`.
+Current fields include `eventId`, `problemStatementId` (optional, immutable after creation), `leaderId`, `members` (including the leader), `name`, `projectDescription`, `requiredSkills`, `maxSize`, `lookingForMembers`, `status` and timestamps. These are the names used by current API code. New code must not introduce duplicate legacy fields such as `memberIds` or `capacity`.
+
+For a hackathon with problem statements, a newly created team must select one statement belonging to that event. For an event with none, the team uses `problemStatementId: null`, shown as a general team. Existing general teams remain general if an event later adds problem statements. The selected problem labels the challenge but does not create an extra membership allowance.
 
 ### Invitation model and later workflow collections
 
@@ -39,12 +46,13 @@ Current fields include `eventId`, `leaderId`, `members` (including the leader), 
 
 ## Relationships and validation
 
-- One student can create or join teams across different hackathons, but should belong to only one accepted team per event.
+- One student may lead or join only one team per hackathon, regardless of the selected problem statement.
 - A team belongs to one hackathon and has one leader plus accepted student members.
 - Invitations do not create membership. Only an accepted invitation adds a member.
 - Tasks belong to one team; an assignee must be an accepted member of that team.
 - Reviews must be between actual teammates after the event, and a student cannot review themself.
-- Useful initial indexes: unique normalized student email; hackathon dates/status; team event/status; invitation team/receiver/status; and review event/reviewer/reviewed student.
+- Useful indexes include unique normalized student email; hackathon dates/status; team event/status; a unique team index on `(eventId, members)` to enforce one team per hackathon; invitation team/receiver/status; and review event/reviewer/reviewed student.
+- If an existing database has the temporary problem-slot index, from `backend/` run `npm run migrate:team-problem-slot-index`. It replaces that index with the one-team-per-hackathon index and does not edit team documents.
 
 ## Security and data handling
 

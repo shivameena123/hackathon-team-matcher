@@ -13,7 +13,9 @@
     "seed": "node src/scripts/seed.js",
     "seed:clear": "node src/scripts/clearSeed.js",
     "seed:admin": "node src/scripts/seedAdmin.js",
+    "check:ai": "node scripts/check-ai.js",
     "migrate:profiles": "node src/scripts/migrateProfiles.js",
+    "migrate:team-problem-slot-index": "node src/scripts/migrateTeamProblemSlotIndex.js",
     "evaluate": "node scripts/evaluate-matching.js"
   },
   "dependencies": {

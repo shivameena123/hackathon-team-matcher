@@ -1,6 +1,17 @@
 import mongoose from "mongoose";
+import { cleanSkillLabels } from "../utils/skills.js";
 
 const { Schema } = mongoose;
+
+const problemStatementSchema = new Schema({
+  title: { type: String, required: true, trim: true, minlength: 1, maxlength: 120 },
+  description: { type: String, trim: true, maxlength: 1000, default: "" },
+  suggestedSkills: {
+    type: [{ type: String, trim: true }],
+    default: [],
+    validate: { validator: (items) => items.length <= 10, message: "A problem statement can suggest at most 10 skills." },
+  },
+}, { _id: true });
 
 function isHttpUrl(value) {
   if (!value) return true;
@@ -28,8 +39,16 @@ const hackathonSchema = new Schema(
       default: [],
       validate: { validator: (items) => items.length <= 20, message: "A hackathon can have at most 20 required skills." },
     },
+    problemStatements: {
+      type: [problemStatementSchema],
+      default: [],
+      validate: { validator: (items) => items.length <= 20, message: "A hackathon can have at most 20 problem statements." },
+    },
     mode: { type: String, enum: ["online", "in-person", "hybrid"] },
     location: { type: String, trim: true, maxlength: 160 },
+    city: { type: String, trim: true, maxlength: 80 },
+    state: { type: String, trim: true, maxlength: 80 },
+    country: { type: String, trim: true, maxlength: 80 },
     startDate: { type: Date, required: true },
     endDate: { type: Date, required: true },
     teamSizeMin: { type: Number, required: true, min: 1, default: 1 },
@@ -58,6 +77,9 @@ const hackathonSchema = new Schema(
 );
 
 hackathonSchema.pre("validate", function validateHackathonDetails() {
+  for (const problem of this.problemStatements || []) {
+    problem.suggestedSkills = cleanSkillLabels(problem.suggestedSkills || []);
+  }
   if (this.startDate && this.endDate && this.endDate <= this.startDate) {
     this.invalidate("endDate", "The end date must be after the start date.");
   }

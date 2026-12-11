@@ -43,6 +43,8 @@ function matches(event, query = {}) {
   if (query.status?.$in && !query.status.$in.includes(event.status)) return false;
   if (query.endDate?.$gte && new Date(event.endDate) < query.endDate.$gte) return false;
   if (query.mode && event.mode !== query.mode) return false;
+  if (query.city instanceof RegExp && !query.city.test(event.city || "")) return false;
+  if (query.state instanceof RegExp && !query.state.test(event.state || "")) return false;
   if (query.themes instanceof RegExp && !(event.themes || []).some((item) => query.themes.test(item))) return false;
   if (query.requiredSkills instanceof RegExp && !(event.requiredSkills || []).some((item) => query.requiredSkills.test(item))) return false;
   return true;
@@ -148,6 +150,20 @@ test("public list contains approved items only and hides moderation fields", asy
   for (const key of ["originalEmailText", "createdBy", "reviewedBy", "reviewedAt", "rejectionReason"]) assert.equal(key in data.items[0], false);
 });
 
+test("public hackathon filters accept city, state and attendable-only and return compatibility", async () => {
+  records.set("pune", makeEvent({ _id: "65c000000000000000000021", name: "Pune Build", mode: "in-person", city: "Pune", state: "Maharashtra", country: "India", status: "approved", startDate: new Date("2030-08-10"), endDate: new Date("2030-08-12") }));
+  records.set("online", makeEvent({ _id: "65c000000000000000000022", name: "Online Build", mode: "online", status: "approved", startDate: new Date("2030-08-10"), endDate: new Date("2030-08-12") }));
+  const city = await call("/?city=pUne&state=maharashtra");
+  assert.equal(city.status, 200);
+  assert.equal(city.data.items.length, 1);
+  assert.equal(city.data.items[0].eventCompatibility.status, "unknown");
+  users.get(studentId).homeCity = "Pune";
+  const attend = await call("/", { userId: studentId, query: "?attend=true" });
+  assert.ok(attend.data.items.some((event) => event.eventCompatibility.status === "local"));
+  assert.equal(attend.data.items.some((event) => event.eventCompatibility.status === "cannot_travel"), false);
+  delete users.get(studentId).homeCity;
+});
+
 test("student submissions remain pending despite a client approval status", async () => {
   const { status, data } = await call("/", { method: "POST", userId: studentId, body: goodBody({ status: "approved", createdBy: adminId, reviewedBy: adminId, reviewedAt: new Date(), rejectionReason: "fake" }) });
   assert.equal(status, 201);
@@ -219,13 +235,15 @@ test("extract route validates a mocked AI result without calling a real provider
   process.env.AI_PROVIDER = "openai"; process.env.AI_API_KEY = "mock-key"; process.env.AI_MODEL = "mock-model";
   global.fetch = async (input, options) => {
     if (!String(input).includes("api.openai.com")) return originalFetch(input, options);
-    return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ title: " Extracted Event ", description: "A build day.", themes: ["Education"], startDate: "2031-02-01", endDate: "2031-02-02", registrationDeadline: "2031-01-20", mode: "online", location: null, teamSizeMin: 2, teamSizeMax: 4, requiredSkills: ["NodeJS", "node"], registrationLink: "https://example.com/apply", organizerName: "Campus Club" }) } }] }) };
+    return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ title: " Extracted Event ", description: "A build day.", themes: ["Education"], startDate: "2031-02-01", endDate: "2031-02-02", registrationDeadline: "2031-01-20", mode: "online", location: null, teamSizeMin: 2, teamSizeMax: 4, requiredSkills: ["NodeJS", "node"], problemStatements: [{ title: "Accessible campus", description: "Make travel easier.", suggestedSkills: ["node js", "NodeJS", "reactjs"] }], registrationLink: "https://example.com/apply", organizerName: "Campus Club" }) } }] }) };
   };
   try {
     const result = await call("/extract", { method: "POST", userId: studentId, body: { emailText: "Untrusted sample email text" } });
     assert.equal(result.status, 200);
     assert.equal(result.data.fields.title, "Extracted Event");
     assert.deepEqual(result.data.fields.requiredSkills, ["Node.js"]);
+    assert.deepEqual(result.data.fields.problemStatements[0].suggestedSkills, ["Node.js", "React"]);
+    assert.equal(result.data.fields.problemStatements[0].title, "Accessible campus");
     assert.equal(result.data.fields.startDate, "2031-02-01T00:00:00.000Z");
     assert.equal(records.size, 0);
   } finally {

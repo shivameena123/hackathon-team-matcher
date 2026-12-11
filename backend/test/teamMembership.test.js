@@ -6,10 +6,12 @@ const leaderId = "64c000000000000000000001";
 const firstStudentId = "64c000000000000000000002";
 const secondStudentId = "64c000000000000000000003";
 const otherTeamId = "66c000000000000000000002";
+const siblingLeaderId = "64c000000000000000000004";
 const eventId = "65c000000000000000000001";
 
 function createMemoryModels({ maxSize = 2 } = {}) {
   const team = { _id: "66c000000000000000000001", eventId, leaderId, members: [leaderId], maxSize, status: "recruiting", lookingForMembers: true };
+  const siblingTeam = { _id: otherTeamId, eventId, problemStatementId: null, leaderId: siblingLeaderId, members: [siblingLeaderId] };
   const assignedTasks = [
     { teamId: team._id, assigneeId: firstStudentId, status: "doing" },
     { teamId: team._id, assigneeId: firstStudentId, status: "todo" },
@@ -24,6 +26,7 @@ function createMemoryModels({ maxSize = 2 } = {}) {
     { _id: "request-b", teamId: team._id, eventId, studentId: secondStudentId, status: "pending" },
   ];
   const Team = {
+    find: () => ({ select() { return this; }, lean: async () => [team, siblingTeam] }),
     findOneAndUpdate: (filter) => ({ lean: async () => {
       // Synchronous check + mutation models MongoDB's single-document atomic update.
       if (filter.status && team.status !== filter.status) return null;
@@ -52,7 +55,8 @@ function createMemoryModels({ maxSize = 2 } = {}) {
     for (const item of records) {
       if (item.status !== filter.status) continue;
       if (filter.eventId && item.eventId !== filter.eventId) continue;
-      if (filter.teamId && item.teamId !== filter.teamId) continue;
+      if (filter.teamId?.$in && !filter.teamId.$in.includes(item.teamId)) continue;
+      if (filter.teamId && typeof filter.teamId !== "object" && item.teamId !== filter.teamId) continue;
       if (filter[field] && item[field] !== filter[field]) continue;
       if (filter._id?.$ne && item._id === filter._id.$ne) continue;
       Object.assign(item, update.$set); modifiedCount += 1;
@@ -60,7 +64,7 @@ function createMemoryModels({ maxSize = 2 } = {}) {
     return { modifiedCount };
   };
   return {
-    team, invitations, requests, assignedTasks,
+    team, siblingTeam, invitations, requests, assignedTasks,
     models: {
       Team,
       Invitation: { updateMany: updateMany(invitations, "invitedStudentId") },
@@ -103,6 +107,19 @@ test("a join finalization failure rolls back the added member", async () => {
   const memory = createMemoryModels();
   await assert.rejects(joinTeam({ team: memory.team, studentId: firstStudentId, models: memory.models, finalize: async () => false }), /no longer pending/);
   assert.deepEqual(memory.team.members, [leaderId]);
+});
+
+test("joining a team cancels outstanding requests and invitations for the same hackathon", async () => {
+  const memory = createMemoryModels({ maxSize: 2 });
+  memory.team.problemStatementId = "problem-a";
+  const otherProblemInvite = { _id: "invite-other-problem", teamId: otherTeamId, eventId, invitedStudentId: firstStudentId, status: "pending" };
+  const otherProblemRequest = { _id: "request-other-problem", teamId: otherTeamId, eventId, studentId: firstStudentId, status: "pending" };
+  memory.invitations.push(otherProblemInvite);
+  memory.requests.push(otherProblemRequest);
+  memory.siblingTeam.problemStatementId = "problem-b";
+  await joinTeam({ team: memory.team, studentId: firstStudentId, models: memory.models });
+  assert.equal(otherProblemInvite.status, "cancelled");
+  assert.equal(otherProblemRequest.status, "cancelled");
 });
 
 test("a full team reopens after a member leaves; its leader cannot leave", async () => {

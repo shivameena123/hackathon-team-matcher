@@ -1,46 +1,72 @@
 # HackMatch
 
-**Hackathon Team Matcher Using Skill-Based Profile Matching** is a college minor project for helping students find hackathon teammates whose skills, interests and availability suit a project.
+**HackMatch — Hackathon Team Matcher Using Skill-Based Profile Matching** is a college minor project that helps students find teammates with useful skills, interests and availability, then coordinate work for a hackathon project.
 
-## Week 1 status
+## Project progress by week
 
-Week 1 established the React/Vite project, public homepage, initial Express API, Git configuration and database plan. See [WEEK1_REPORT.md](WEEK1_REPORT.md) for that phase's report.
+| Week | Planned work | Current progress |
+|---|---|---|
+| **1 — Foundation** | Finalize requirements, review reference products, set up the project and create the homepage. | **Implemented.** React/Vite frontend, Express API foundation, neo-brutal homepage, initial Git setup, requirements notes and database plan are present. |
+| **2 — Accounts and profiles** | Add authentication, student profiles and project showcase. | **Implemented.** Registration/login, JWT-protected pages, student/admin roles, editable profiles, skill normalization, interests, availability and project experience are in place. |
+| **3 — Hackathons and requirements** | Add hackathon listings, project requirements and the initial Requirement Analyzer. | **Implemented.** Students can submit hackathons for admin review; approved events can be browsed and filtered. Teams can record project descriptions and required skills. Keyword-based suggestions work without an AI key; the optional AI path requires configuration. |
+| **4 — Matching and team formation** | Add skill-based matching, skill coverage, candidate preview, invitations and team formation. | **Implemented.** The rule-based matching engine ranks candidates with reasons; teams show skill coverage; leaders can preview candidates and send invitations; students can request to join teams and leaders can respond. Public student profiles and optional event travel/location compatibility are also available. |
+| **5 — Team collaboration** | Add a manual task board, ratings, comments and dashboard integration. | **Implemented.** Team task board, task assignment/status/deadlines, teammate ratings/comments and student/admin dashboards are present. |
+| **6 — Evaluation and release preparation** | Evaluate matching and AI results, test the application, fix issues, deploy and prepare final documentation. | **In progress.** The matching evaluator and this progress overview are available. Final release-wide testing, deployment and remaining project documentation still need to be completed. |
 
-## Week 2 status — complete
+Week reports are snapshots from the time they were written; this table reflects the current implementation. See [Week 1 report](WEEK1_REPORT.md) and [Week 2 report](WEEK2_REPORT.md) for the original phase notes.
 
-The app is now a working MERN foundation rather than a homepage-only preview:
+## Main features
 
-- MongoDB connects through Mongoose. The health endpoint reports the live database connection.
-- Student accounts use hashed passwords, JWT login, protected routes, and student/admin roles.
-- Students can save profiles with normalized skills, interests, preferred roles, availability and project experience.
-- Students can browse approved hackathons and submit events for admin review.
-- Students can create and edit teams. The team page compares member skills with required skills and explains what is covered or missing.
-- The Requirement Analyzer suggests skills and roles from keywords without an AI key. Its optional AI path is ready but inactive until configured; suggestions are saved only when the leader submits the team form.
-- Student, Hackathon, Team and Invitation data structures are defined. Invitation actions, matching and collaboration tools remain later-phase work.
-- Backend tests pass, and frontend lint and production build pass.
+- Student registration and login with password hashing and JWT authentication.
+- Student profiles with skills, interests, preferred roles, availability and project examples.
+- Public student profiles with safe public links, teammate-only contact email and privacy-aware rating summaries.
+- Public profile pages that omit private account information.
+- Hackathon browsing, search and filtering, student submissions, and admin approval/rejection.
+- Team creation and editing, required project skills, member management and coverage of missing skills.
+- Shared skill normalization so labels such as `node js`, `NodeJS` and `Node.js` are compared as the same skill.
+- Requirement Analyzer with keyword suggestions and an optional configured AI provider.
+- Rule-based teammate matching with score breakdowns and human-readable reasons.
+- Optional event compatibility based on participation mode, location and travel preferences; it does not affect matching scores.
+- Candidate preview, team invitations, join requests and responses.
+- Shared team task boards, teammate ratings/comments and role-specific dashboards.
 
-The local MongoDB check returned 12 demo students and 5 approved demo hackathons. `npm run seed:clear` removes only records marked `isDemo: true`.
+## Matching evaluation
+
+Run the in-memory evaluation from `backend/`:
+
+```sh
+npm run evaluate
+```
+
+It does not connect to MongoDB or write to a database. It runs 10 hand-written sample scenarios and writes [the evaluation report](docs/evaluation-results.md). The current 60/20/20 weighting reached 88.9% top-1 accuracy and 100% top-3 accuracy on the scenarios with an expected candidate. One scenario's expected student ranked second. Other tested weights performed better on top-1 in this small sample, so these results are a project exercise, not proof that the current weights are best. The scenarios are hand-made and are not a user study.
 
 ## Technology
 
-- Frontend: React, Vite, Bootstrap and CSS
-- Backend: Node.js and Express
-- Database: MongoDB with Mongoose
-- Source control: Git and GitHub
+- **Frontend:** React, Vite, React Router, Bootstrap and CSS
+- **Backend:** Node.js and Express
+- **Database:** MongoDB with Mongoose
+- **Authentication:** bcrypt password hashing and JWT
+- **Testing:** Node.js built-in test runner and ESLint
+- **Source control:** Git
 
 ## Project layout
 
 ```text
-backend/       Express API, models, services and tests
-docs/          Project requirements, survey and database plan
-frontend/      React/Vite application
-WEEK1_REPORT.md
-WEEK2_REPORT.md
+backend/
+  scripts/       Matching evaluation and demo data scripts
+  src/models/    Mongoose data structures
+  src/routes/    Authentication, profiles, hackathons, teams and collaboration APIs
+  src/services/  Matching, dashboard, task and other application logic
+  test/          Backend tests
+docs/            Requirements, database plan and matching evaluation report
+frontend/        React/Vite pages, components, styles and frontend configuration
+WEEK1_REPORT.md  Foundation-phase progress snapshot
+WEEK2_REPORT.md  Core data and team setup progress snapshot
 ```
 
-## Setup
+## Run locally
 
-Use Node.js 20 or newer. Install the frontend and backend dependencies in separate terminals:
+Use Node.js 20 or newer. Install dependencies and start the frontend and backend in separate terminals:
 
 ```sh
 cd frontend
@@ -54,20 +80,66 @@ npm install
 npm run dev
 ```
 
-Before starting the backend, copy its sample settings to a local environment file and replace the MongoDB placeholder with your own connection string. In PowerShell run `Copy-Item .env.example .env`; on macOS/Linux run `cp .env.example .env`. Keep the real connection string in `backend/.env`; never commit it.
+Create `backend/.env` from `backend/.env.example` and fill in local values such as the MongoDB connection string and JWT secret. Keep real credentials in `.env`; do not commit them. The frontend normally runs at `http://localhost:5173` and the API at `http://localhost:5000`.
 
-The frontend opens at the URL printed by Vite (usually `http://localhost:5173`). The API listens at `http://localhost:5000` by default. Verify it at `http://localhost:5000/api/health`.
+Check the API and database health at `http://localhost:5000/api/health`.
 
-## Frontend checks
+## Prepare and deploy on Render
 
-From `frontend/`, run `npm run lint` and `npm run build`.
+The repository includes a root-level [`render.yaml`](render.yaml) Blueprint for a free
+Render static site (frontend) and web service (API). The API and frontend URLs are wired
+together by the Blueprint, and React Router paths are rewritten to the frontend entry page.
+The free API service may sleep when idle, so its first request after a quiet period can take
+longer.
 
-## Backend helpers
+Before creating the Blueprint in Render:
 
-From `backend/`, run `npm test` for the unit tests, `npm run seed` to create fake demo students and hackathons, or `npm run seed:clear` to remove only records marked `isDemo: true`. The seed commands refuse to run when `NODE_ENV=production`.
+1. Push this repository to GitHub and connect it to Render as a Blueprint. Render will detect
+   `render.yaml` and create the frontend and API services.
+2. Create a MongoDB Atlas database and database user. Add the hosted API's network access to
+   the Atlas IP access list, then copy the database connection string.
+3. When Render asks for `MONGODB_URI`, provide that connection string. Keep database passwords
+   and `JWT_SECRET` in Render's environment settings; never add them to Git.
+4. Wait for both services to finish deploying. Open the frontend URL, then check
+   `https://<api-service>/api/health` reports `status: "ok"` and `database: "connected"`.
+5. Test registration/login and the main student/admin workflows using non-sensitive demo data.
 
-## Configuration
+The Blueprint creates a generated JWT secret. It does not create an administrator or copy any
+local database data. Configure and seed an admin only when ready, using a strong password and
+the backend's `seed:admin` script. Do not run demo seed or clear scripts against a database
+containing real user data.
 
-`backend/.env.example` contains a local port and a placeholder for `MONGODB_URI`. Copy it to `backend/.env` and replace the placeholder. Never commit `.env` or put real credentials in source code.
+Render's free services are intended for testing and hobby projects, with usage limits and
+possible idle spin-down. Review [Render's current free-plan limits](https://render.com/docs/free)
+before relying on the deployment.
 
-See [WEEK1_REPORT.md](WEEK1_REPORT.md), [WEEK2_REPORT.md](WEEK2_REPORT.md), [week 1 requirements and survey](docs/week-1-requirements-and-survey.md), and the [database plan](docs/database-plan.md).
+## Checks and demo data
+
+From `backend/`:
+
+```sh
+npm test
+npm run evaluate
+npm run check:ai
+npm run seed
+npm run seed:clear
+```
+
+The seed command creates clearly marked fake demo students and hackathons. The clear command removes only demo records. Seed commands refuse to run in production.
+
+From `frontend/`:
+
+```sh
+npm run lint
+npm run build
+```
+
+Run `npm test` and the frontend checks before a release. The final release-wide test pass and live deployment verification are tracked in the Week 6 checklist below.
+
+## Remaining Week 6 work
+
+1. Run and record a final test pass across the complete app, including manual checks with student and admin accounts.
+2. Resolve any remaining issues found during that pass.
+3. Connect the GitHub repository to Render, create the Atlas database and configure production environment variables.
+4. Verify the deployed app, health endpoint, authentication, core workflows and access rules.
+5. Finish the submission documentation, including live deployment details, final test evidence, evaluation limits and screenshots or a demo walkthrough.

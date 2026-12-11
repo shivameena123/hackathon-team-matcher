@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../auth/api";
 import "./invitations.css";
+import { ProblemStatementBadge } from "./ProblemStatements.jsx";
 
 const dateLabel = (value) => value ? new Date(value).toLocaleDateString() : "Date unavailable";
 function expiryLabel(value) {
@@ -64,7 +65,8 @@ export default function InvitationsPage() {
       const matched = new Set(invite.matchedSkills || []);
       return <article className="invitation-card" key={invite.id}>
         <header className="invitation-card-head"><div><p className="hackathon-eyebrow">{invite.eventName}</p><h2>{invite.team?.name || "Team invitation"}</h2></div><span className={`invitation-status ${invite.status}`}>{statusLabel(invite.status)}</span></header>
-        <p className="invitation-leader">Invited by {invite.leaderName}</p>
+        <ProblemStatementBadge problemStatement={invite.team?.problemStatement} />
+        <p className="invitation-leader">Invited by {invite.leaderId ? <Link to={`/students/${invite.leaderId}`}>{invite.leaderName}</Link> : invite.leaderName}</p>
         {invite.team?.projectDescription && <p className="invitation-description">{invite.team.projectDescription}</p>}
         <div className="invitation-skills" aria-label="Team required skills">{(invite.team?.requiredSkills || []).map((skill) => <span className={`event-chip ${matched.has(skill) ? "skill-chip" : "theme-chip"}`} key={skill}>{skill}</span>)}</div>
         <p className="invitation-members">{invite.team?.memberCount || 0} of {invite.team?.maxSize || 0} members</p>
@@ -74,7 +76,7 @@ export default function InvitationsPage() {
     })}</div>}
     </> : <>
       {requestError && <div className="invitation-error" role="alert">{requestError}<button type="button" className="hackathon-action secondary small" onClick={loadRequests}>Retry</button></div>}
-      {requests === null ? <p className="invitation-state" role="status">Loading your requests…</p> : requests.length === 0 ? <section className="invitation-empty"><h2>No join requests yet.</h2><p>Requests you send to teams will appear here.</p><Link className="hackathon-action primary" to="/teams/find">Find a team</Link></section> : <div className="invitation-list">{requests.map((item) => <article className="invitation-card" key={item.id}><header className="invitation-card-head"><div><p className="hackathon-eyebrow">{item.eventName}</p><h2>{item.team?.name || "Team request"}</h2></div><span className={`invitation-status ${item.status}`}>{statusLabel(item.status)}</span></header>{item.message && <blockquote className="invitation-message">“{item.message}”</blockquote>}<div className="invitation-card-foot"><span>{item.status === "pending" ? expiryLabel(item.expiresAt) : `Sent ${dateLabel(item.createdAt)}`}</span>{item.status === "pending" && <button type="button" className="hackathon-action secondary" disabled={busyId === item.id} onClick={() => cancelRequest(item.id)}>{busyId === item.id ? "Cancelling…" : "Cancel request"}</button>}</div></article>)}</div>}
+      {requests === null ? <p className="invitation-state" role="status">Loading your requests…</p> : requests.length === 0 ? <section className="invitation-empty"><h2>No join requests yet.</h2><p>Requests you send to teams will appear here.</p><Link className="hackathon-action primary" to="/teams/find">Find a team</Link></section> : <div className="invitation-list">{requests.map((item) => <article className="invitation-card" key={item.id}><header className="invitation-card-head"><div><p className="hackathon-eyebrow">{item.eventName}</p><h2>{item.team?.name || "Team request"}</h2><ProblemStatementBadge problemStatement={item.problemStatement || item.team?.problemStatement} /></div><span className={`invitation-status ${item.status}`}>{statusLabel(item.status)}</span></header>{item.team?.leaderId && <p className="invitation-leader">Team leader: <Link to={`/students/${item.team.leaderId}`}>{item.team.leaderName}</Link></p>}{item.message && <blockquote className="invitation-message">“{item.message}”</blockquote>}<div className="invitation-card-foot"><span>{item.status === "pending" ? expiryLabel(item.expiresAt) : `Sent ${dateLabel(item.createdAt)}`}</span>{item.status === "pending" && <button type="button" className="hackathon-action secondary" disabled={busyId === item.id} onClick={() => cancelRequest(item.id)}>{busyId === item.id ? "Cancelling…" : "Cancel request"}</button>}</div></article>)}</div>}
     </>}
   </div></main>;
 }

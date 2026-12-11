@@ -16,12 +16,13 @@ const eventId = "65c000000000000000000011";
 const teamId = "66c000000000000000000011";
 const user = { _id: userId, id: userId, fullName: "Sachin Demo", email: "sachin@example.com", role: "student", skills: ["ReactJS", "NodeJS"], year: 2, availability: "available" };
 const other = { _id: otherId, id: otherId, fullName: "Riya Demo", email: "riya@example.com", role: "student", skills: ["Mongo", "UI design"], year: 3, availability: "busy" };
-const event = { _id: eventId, name: "Demo Hackathon", status: "approved", teamSizeMin: 2, teamSizeMax: 5, startDate: new Date("2027-01-01"), endDate: new Date("2027-01-02"), mode: "online" };
+const event = { _id: eventId, name: "Demo Hackathon", status: "approved", teamSizeMin: 2, teamSizeMax: 5, startDate: new Date("2027-01-01"), endDate: new Date("2027-01-02"), mode: "online", problemStatements: [] };
 const app = express(); app.use(express.json()); app.use("/api/teams", teamRoutes); app.use("/api/hackathons", hackathonRoutes);
 const server = app.listen(0); let url; let originals; let teams; let requests;
 const copy = (record) => record ? Object.fromEntries(Object.entries(record).filter(([key]) => !["save", "deleteOne"].includes(key))) : null;
 function makeTeam(data) {
-  const record = { _id: teamId, createdAt: new Date(), ...data };
+  const nextId = teams.has(teamId) ? `66c0000000000000000000${String(11 + teams.size).padStart(2, "0")}` : teamId;
+  const record = { _id: nextId, createdAt: new Date(), ...data };
   record.save = async () => record;
   record.deleteOne = async () => { teams.delete(String(record._id)); };
   return record;
@@ -53,7 +54,7 @@ before(() => {
   Team.find = teamFind;
   Team.findById = (id) => queryFor([...teams.values()].find((team) => String(team._id) === String(id)) || null);
   Team.create = async (data) => {
-    if ([...teams.values()].some((team) => String(team.eventId) === String(data.eventId) && team.members.some((id) => String(id) === String(data.members[0])))) {
+    if ([...teams.values()].some((team) => String(team.eventId) === String(data.eventId) && String(team.problemStatementId || "") === String(data.problemStatementId || "") && team.members.some((id) => String(id) === String(data.members[0])))) {
       const error = new Error("duplicate"); error.code = 11000; throw error;
     }
     const record = makeTeam(data); teams.set(String(record._id), record); return record;
@@ -87,6 +88,23 @@ test("rejects duplicate membership and prevents concurrent duplicate teams", asy
 test("only allows approved, not-ended hackathons and enforces event team size", async () => {
   const small = await post("/api/teams", { ...validBody, maxSize: 1 }); assert.equal(small.status, 400);
   const large = await post("/api/teams", { ...validBody, maxSize: 6 }); assert.equal(large.status, 400);
+});
+
+test("requires a valid problem statement and limits membership to one team per hackathon", async () => {
+  event.problemStatements = [
+    { _id: "65c000000000000000000111", title: "Accessible Travel" },
+    { _id: "65c000000000000000000112", title: "Green Campus" },
+  ];
+  try {
+    assert.equal((await post("/api/teams", validBody)).status, 400);
+    assert.equal((await post("/api/teams", { ...validBody, problemStatementId: "65c000000000000000000199" })).status, 400);
+    const first = await post("/api/teams", { ...validBody, problemStatementId: "65c000000000000000000111" });
+    const second = await post("/api/teams", { ...validBody, problemStatementId: "65c000000000000000000112" });
+    assert.equal(first.status, 201);
+    assert.equal(second.status, 409);
+    const duplicate = await post("/api/teams", { ...validBody, problemStatementId: "65c000000000000000000111" });
+    assert.equal(duplicate.status, 409);
+  } finally { event.problemStatements = []; }
 });
 
 test("team detail shows email only to team members and keeps coverage alias-aware", async () => {

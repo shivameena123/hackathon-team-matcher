@@ -1,5 +1,6 @@
 import { normalizeSkills, skillComparisonKey } from "../utils/skills.js";
 import { matchingWeights } from "../config/matching.js";
+import { sameSlotKey } from "./teamSlots.js";
 
 const sameId = (left, right) => String(left?._id ?? left) === String(right?._id ?? right);
 const uniqueByKey = (items) => {
@@ -24,9 +25,10 @@ export function findMissingSkills(team, members = []) {
   return required.filter((skill) => !memberSkillKeys.has(skillComparisonKey(skill)));
 }
 
-export function collectTakenStudentIds(teams = []) {
+export function collectTakenStudentIds(teams = [], slotTeam = null) {
   const ids = new Set();
   for (const team of teams) {
+    if (slotTeam && !sameSlotKey(team, slotTeam)) continue;
     if (team.leaderId) ids.add(String(team.leaderId?._id ?? team.leaderId));
     for (const member of Array.isArray(team.members) ? team.members : []) ids.add(String(member?._id ?? member));
   }

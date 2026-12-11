@@ -4,6 +4,7 @@ import JoinRequest from "../models/JoinRequest.js";
 import Task from "../models/Task.js";
 import { membersForMatching } from "./matchingService.js";
 import { logRouteError } from "../utils/routeErrors.js";
+import { sameSlotTeams, studentHasTeamForSlot } from "./teamSlots.js";
 
 const sameId = (a, b) => String(a?._id ?? a) === String(b?._id ?? b);
 const httpError = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -20,6 +21,8 @@ export async function joinTeam({ team, studentId, invitationId, joinRequestId, f
   const joinRequestModel = models.JoinRequest || JoinRequest;
   if (!team || team.status !== "recruiting" || membersForMatching(team).length >= Number(team.maxSize || 4)) throw httpError("This team is full or closed.");
   if (membersForMatching(team).some((member) => sameId(member, studentId))) throw httpError("The student is already a member of this team.");
+  const slotTeams = await teamModel.find({ eventId: team.eventId }).select("_id eventId problemStatementId leaderId members").lean();
+  if (studentHasTeamForSlot(studentId, team, slotTeams)) throw httpError("The student already belongs to a team for this hackathon.");
   const joined = await teamModel.findOneAndUpdate(
     { _id: team._id, status: "recruiting", members: { $ne: studentId }, $expr: { $lt: [{ $size: { $setUnion: [{ $ifNull: ["$members", []] }, ["$leaderId"]] } }, "$maxSize"] } },
     { $addToSet: { members: { $each: [team.leaderId, studentId] } } },
@@ -46,8 +49,9 @@ export async function joinTeam({ team, studentId, invitationId, joinRequestId, f
       await teamModel.updateOne({ _id: team._id, status: "recruiting", $expr: { $gte: [{ $size: { $ifNull: ["$members", []] } }, "$maxSize"] } }, { $set: { status: "full", lookingForMembers: false } });
     } catch (error) { cleanupWarning = true; logRouteError("teamMembership.setFull", error); }
   }
-  const studentFilters = { studentId, eventId: team.eventId, status: "pending" };
-  const inviteFilters = { invitedStudentId: studentId, eventId: team.eventId, status: "pending" };
+  const relatedTeamIds = sameSlotTeams(team, slotTeams).map((slotTeam) => slotTeam._id);
+  const studentFilters = { studentId, eventId: team.eventId, teamId: { $in: relatedTeamIds }, status: "pending" };
+  const inviteFilters = { invitedStudentId: studentId, eventId: team.eventId, teamId: { $in: relatedTeamIds }, status: "pending" };
   if (joinRequestId) studentFilters._id = { $ne: joinRequestId };
   if (invitationId) inviteFilters._id = { $ne: invitationId };
   const teamRequestFilter = { teamId: team._id, status: "pending" };
@@ -90,6 +94,6 @@ export async function leaveTeam({ team, studentId, models = {} }) {
 
 export function membershipErrorResponse(response, error) {
   if (error?.status) return response.status(error.status).json({ message: error.message });
-  if (error?.code === 11000) return response.status(409).json({ message: "This student already belongs to a team for this hackathon." });
+  if (error?.code === 11000) return response.status(409).json({ message: "This student already belongs to a team for this hackathon problem." });
   return response.status(500).json({ message: "Could not update team membership." });
 }

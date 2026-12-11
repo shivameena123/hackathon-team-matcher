@@ -35,6 +35,33 @@ function cleanRequiredSkills(value) {
   return normalizeSkills(value);
 }
 
+function cleanProblemStatements(value) {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) throw new HackathonFieldError("problemStatements", "Choose a list of problem statements.");
+  if (value.length > 20) throw new HackathonFieldError("problemStatements", "Add no more than 20 problem statements.");
+  const seenIds = new Set();
+  return value.map((item, index) => {
+    const field = `problemStatements.${index}`;
+    if (!item || typeof item !== "object" || Array.isArray(item)) throw new HackathonFieldError(field, "Enter a valid problem statement.");
+    const title = cleanString(item.title, `${field}.title`, 120, { required: true });
+    if (/[<>]/.test(title) || /(?:https?:\/\/|www\.)/i.test(title)) throw new HackathonFieldError(`${field}.title`, "Use plain text without HTML or links in the title.");
+    const description = cleanString(item.description ?? "", `${field}.description`, 1000);
+    if (/[<>]/.test(description)) throw new HackathonFieldError(`${field}.description`, "Use plain text without HTML in the description.");
+    const rawSkills = item.suggestedSkills ?? [];
+    if (!Array.isArray(rawSkills)) throw new HackathonFieldError(`${field}.suggestedSkills`, "Suggested skills must be a list.");
+    if (rawSkills.length > 10) throw new HackathonFieldError(`${field}.suggestedSkills`, "Add no more than 10 suggested skills.");
+    for (const [skillIndex, skill] of rawSkills.entries()) cleanString(skill, `${field}.suggestedSkills.${skillIndex}`, 80);
+    const result = { title, description, suggestedSkills: normalizeSkills(rawSkills) };
+    if (item.id !== undefined) {
+      if (typeof item.id !== "string" || !/^[a-f\d]{24}$/i.test(item.id)) throw new HackathonFieldError(`${field}.id`, "Choose a valid problem statement id.");
+      if (seenIds.has(item.id.toLowerCase())) throw new HackathonFieldError(`${field}.id`, "Problem statement ids must be unique.");
+      seenIds.add(item.id.toLowerCase());
+      result.id = item.id;
+    }
+    return result;
+  });
+}
+
 function cleanDate(value, field, required = false) {
   if ((value === undefined || value === null || value === "") && !required) return null;
   if (typeof value !== "string" && !(value instanceof Date)) throw new HackathonFieldError(field, "Enter a valid date.");
@@ -67,10 +94,14 @@ export function validateHackathonInput(input) {
   const organizerName = cleanString(input.organizerName ?? "", "organizerName", 120);
   const themes = cleanThemes(input.themes);
   const requiredSkills = cleanRequiredSkills(input.requiredSkills);
+  const problemStatements = cleanProblemStatements(input.problemStatements);
   const requestedMode = cleanString(input.mode, "mode", 20, { required: true }).toLowerCase();
   const mode = requestedMode === "offline" || requestedMode === "in-person" ? "in-person" : requestedMode;
   if (!["online", "in-person", "hybrid"].includes(mode)) throw new HackathonFieldError("mode", "Choose online, offline, or hybrid.");
   const location = cleanString(input.location ?? "", "location", 160);
+  const city = cleanString(input.city ?? "", "city", 80);
+  const state = cleanString(input.state ?? "", "state", 80);
+  const country = cleanString(input.country ?? "", "country", 80);
   if (mode !== "online" && !location) throw new HackathonFieldError("location", "Enter a location for offline or hybrid events.");
   const startDate = cleanDate(input.startDate, "startDate", true);
   const endDate = cleanDate(input.endDate, "endDate", true);
@@ -81,7 +112,7 @@ export function validateHackathonInput(input) {
   const teamSizeMax = cleanPositiveInteger(input.teamSizeMax, "teamSizeMax");
   if (teamSizeMin > teamSizeMax) throw new HackathonFieldError("teamSizeMin", "Minimum team size cannot be greater than maximum team size.");
   const registrationLink = cleanHttpUrl(input.registrationLink, "registrationLink");
-  return { title, description, organizerName, themes, requiredSkills, mode, location, startDate, endDate, registrationDeadline, teamSizeMin, teamSizeMax, registrationLink };
+  return { title, description, organizerName, themes, requiredSkills, problemStatements, mode, location, city, state, country, startDate, endDate, registrationDeadline, teamSizeMin, teamSizeMax, registrationLink };
 }
 
 function tryField(callback) { try { return callback(); } catch { return null; } }
@@ -94,9 +125,13 @@ export function validateExtractedHackathon(raw) {
   const organizerName = data.organizerName == null ? null : tryField(() => cleanString(data.organizerName, "organizerName", 120));
   const themes = data.themes == null ? null : tryField(() => cleanThemes(data.themes));
   const requiredSkills = data.requiredSkills == null ? null : tryField(() => cleanRequiredSkills(data.requiredSkills));
+  const problemStatements = data.problemStatements == null ? [] : tryField(() => cleanProblemStatements(data.problemStatements)) || [];
   const rawMode = typeof data.mode === "string" ? data.mode.toLowerCase().trim() : "";
   const mode = ["online", "offline", "hybrid"].includes(rawMode) ? rawMode : null;
   const location = data.location == null ? null : tryField(() => cleanString(data.location, "location", 160));
+  const city = data.city == null ? null : tryField(() => cleanString(data.city, "city", 80));
+  const state = data.state == null ? null : tryField(() => cleanString(data.state, "state", 80));
+  const country = data.country == null ? null : tryField(() => cleanString(data.country, "country", 80));
   const start = tryField(() => cleanDate(data.startDate, "startDate"));
   const end = tryField(() => cleanDate(data.endDate, "endDate"));
   const deadline = tryField(() => cleanDate(data.registrationDeadline, "registrationDeadline"));
@@ -116,9 +151,13 @@ export function validateExtractedHackathon(raw) {
     registrationDeadline,
     mode,
     location: mode && mode !== "online" && !location ? null : location,
+    city,
+    state,
+    country,
     teamSizeMin: validTeamSizes ? teamSizeMin : null,
     teamSizeMax: validTeamSizes ? teamSizeMax : null,
     requiredSkills,
+    problemStatements,
     registrationLink,
     organizerName,
   };

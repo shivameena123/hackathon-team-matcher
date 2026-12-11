@@ -8,6 +8,8 @@ import { normalizeSkills, skillComparisonKey } from "../utils/skills.js";
 import { optionalAuth, requireAdmin, requireAuth } from "../middleware/auth.js";
 import { AIConfigurationError, AIExtractionError, extractHackathonFromText } from "../services/aiExtractor.js";
 import { cleanString, HackathonFieldError, validateExtractedHackathon, validateHackathonInput } from "../utils/hackathonValidation.js";
+import { studentHasTeamForSlot } from "../services/teamSlots.js";
+import { eventCompatibility } from "../services/eventCompatibility.js";
 
 const router = Router();
 const extractLimiter = rateLimit({
@@ -32,8 +34,12 @@ function eventView(event, { privateFields = false } = {}) {
     description: data.description || "",
     themes: data.themes || [],
     requiredSkills: normalizeSkills(data.requiredSkills),
+    problemStatements: (data.problemStatements || []).map((problem) => ({ id: String(problem._id), title: problem.title, description: problem.description || "", suggestedSkills: normalizeSkills(problem.suggestedSkills) })),
     mode: apiMode(data.mode),
     location: data.location || "",
+    city: data.city || "",
+    state: data.state || "",
+    country: data.country || "",
     startDate: data.startDate ? new Date(data.startDate).toISOString() : null,
     endDate: data.endDate ? new Date(data.endDate).toISOString() : null,
     registrationDeadline: data.registrationDeadline ? new Date(data.registrationDeadline).toISOString() : null,
@@ -67,8 +73,12 @@ function modelInput(event) {
     description: event.description || "",
     themes: event.themes || [],
     requiredSkills: normalizeSkills(event.requiredSkills),
+    problemStatements: (event.problemStatements || []).map((problem) => ({ id: String(problem._id), title: problem.title, description: problem.description || "", suggestedSkills: normalizeSkills(problem.suggestedSkills) })),
     mode: apiMode(event.mode),
     location: event.location || "",
+    city: event.city || "",
+    state: event.state || "",
+    country: event.country || "",
     startDate: event.startDate,
     endDate: event.endDate,
     registrationDeadline: event.registrationDeadline || "",
@@ -105,6 +115,8 @@ function buildPublicQuery(request, response) {
     query.mode = modelMode(mode);
   }
   if (request.query.theme) query.themes = new RegExp(escapeRegex(String(request.query.theme).trim()), "i");
+  if (request.query.city) query.city = new RegExp(`^${escapeRegex(String(request.query.city).trim())}$`, "i");
+  if (request.query.state) query.state = new RegExp(`^${escapeRegex(String(request.query.state).trim())}$`, "i");
   const skillKey = request.query.skill ? skillComparisonKey(String(request.query.skill)) : "";
   if (request.query.search) query.name = new RegExp(escapeRegex(String(request.query.search).trim()), "i");
   const upcoming = request.query.upcoming !== "false";
@@ -116,7 +128,7 @@ function buildPublicQuery(request, response) {
   return { query, skillKey };
 }
 
-router.get("/", async (request, response) => {
+router.get("/", optionalAuth, async (request, response) => {
   let filter;
   let skillKey;
   try { ({ query: filter, skillKey } = buildPublicQuery(request, response)); }
@@ -124,20 +136,15 @@ router.get("/", async (request, response) => {
   const page = Math.max(1, Number.parseInt(request.query.page, 10) || 1);
   const limit = Math.min(20, Math.max(1, Number.parseInt(request.query.limit, 10) || 9));
   try {
-    let total;
-    let events;
-    if (skillKey) {
-      const matchingEvents = (await Hackathon.find(filter).sort({ startDate: 1 }).lean())
-        .filter((event) => normalizeSkills(event.requiredSkills).some((skill) => skillComparisonKey(skill) === skillKey));
-      total = matchingEvents.length;
-      events = matchingEvents.slice((page - 1) * limit, page * limit);
-    } else {
-      [total, events] = await Promise.all([
-        Hackathon.countDocuments(filter),
-        Hackathon.find(filter).sort({ startDate: 1 }).skip((page - 1) * limit).limit(limit).lean(),
-      ]);
-    }
-    return response.json({ items: events.map((event) => eventView(event)), pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
+    let allEvents = await Hackathon.find(filter).sort({ startDate: 1 }).lean();
+    if (skillKey) allEvents = allEvents.filter((event) => normalizeSkills(event.requiredSkills).some((skill) => skillComparisonKey(skill) === skillKey));
+    const compatibleEvents = allEvents.map((event) => {
+      const compatibility = eventCompatibility(request.user || {}, event);
+      return { ...eventView(event), eventCompatibility: compatibility };
+    }).filter((event) => request.query.attend !== "true" || !request.user || event.eventCompatibility.status !== "cannot_travel");
+    const compatibleTotal = compatibleEvents.length;
+    const items = compatibleEvents.slice((page - 1) * limit, page * limit);
+    return response.json({ items, pagination: { page, limit, total: compatibleTotal, totalPages: Math.ceil(compatibleTotal / limit) } });
   } catch { return response.status(500).json({ message: "Could not load hackathons." }); }
 });
 
@@ -158,7 +165,7 @@ router.post("/extract", requireAuth, extractLimiter, async (request, response) =
 router.get("/:id/teams", optionalAuth, async (request, response) => {
   if (!validId(request.params.id)) return response.status(404).json({ message: "Approved hackathon not found." });
   try {
-    const event = await Hackathon.findById(request.params.id).select("name status endDate").lean();
+    const event = await Hackathon.findById(request.params.id).select("name status endDate mode location city state country problemStatements").lean();
     if (!event || event.status !== "approved") return response.status(404).json({ message: "Approved hackathon not found." });
     const teams = await Team.find({ eventId: event._id }).sort({ createdAt: -1 }).lean();
     const memberIdsByTeam = new Map(teams.map((team) => {
@@ -173,10 +180,7 @@ router.get("/:id/teams", optionalAuth, async (request, response) => {
     ]);
     const studentById = new Map(students.map((student) => [String(student._id), student]));
     const pendingByTeam = new Map(pendingRequests.map((item) => [String(item.teamId), item]));
-    const viewerHasTeam = request.user ? teams.some((team) => {
-      const ids = memberIdsByTeam.get(String(team._id)) || [];
-      return ids.some((memberId) => String(memberId) === String(request.user._id));
-    }) : false;
+    const problemById = new Map((event.problemStatements || []).map((problem) => [String(problem._id), problem]));
     const ownSkillKeys = new Set(normalizeSkills(request.user?.skills).map(skillComparisonKey));
     const eventEnded = Boolean(event.endDate && new Date(event.endDate) < new Date());
     const items = teams.map((team) => {
@@ -189,17 +193,20 @@ router.get("/:id/teams", optionalAuth, async (request, response) => {
       const status = team.status === "closed" ? "closed" : teamMemberIds.length >= team.maxSize ? "full" : "open";
       const pending = pendingByTeam.get(String(team._id));
       const isMember = request.user && teamMemberIds.some((memberId) => String(memberId) === String(request.user._id));
+      const myTeamForProblem = request.user ? studentHasTeamForSlot(request.user._id, team, teams) && !isMember : false;
+      const problem = problemById.get(String(team.problemStatementId));
       return {
         id: String(team._id), teamId: String(team._id), name: team.name || team.projectName || "Hackathon team",
         eventName: event.name, projectDescription: String(team.projectDescription || "").slice(0, 220),
-        leaderName: leader?.fullName || "Team leader", memberCount: teamMemberIds.length, maxSize: team.maxSize,
+        leaderId: String(team.leaderId), leaderName: leader?.fullName || "Team leader", memberCount: teamMemberIds.length, maxSize: team.maxSize,
         missingSkills, fit: { matchedSkills, percent: missingSkills.length ? Math.round(matchedSkills.length / missingSkills.length * 100) : 0 },
         lookingForMembers: team.lookingForMembers, status, requestStatus: pending ? "pending" : "none",
-        requestId: pending ? String(pending._id) : null, isMember: Boolean(isMember), myTeamForEvent: Boolean(viewerHasTeam && !isMember),
+        requestId: pending ? String(pending._id) : null, isMember: Boolean(isMember), myTeamForEvent: myTeamForProblem, myTeamForProblem,
+        problemStatement: problem ? { id: String(problem._id), title: problem.title } : null,
         availability: request.user?.availability || null, isStudent: request.user?.role === "student", eventEnded,
       };
     });
-    return response.json({ hackathon: { id: String(event._id), title: event.name }, items });
+    return response.json({ hackathon: { id: String(event._id), title: event.name, problemStatements: (event.problemStatements || []).map((problem) => ({ id: String(problem._id), title: problem.title, description: problem.description || "", suggestedSkills: normalizeSkills(problem.suggestedSkills) })) }, items });
   } catch { return response.status(500).json({ message: "Could not load teams for this hackathon." }); }
 });
 
@@ -238,8 +245,12 @@ router.post("/", requireAuth, async (request, response) => {
       description: fields.description,
       themes: fields.themes,
       requiredSkills: fields.requiredSkills,
+      problemStatements: fields.problemStatements.map((problem) => ({ ...(problem.id ? { _id: problem.id } : {}), title: problem.title, description: problem.description, suggestedSkills: problem.suggestedSkills })),
       mode: fields.mode,
       location: fields.location,
+      city: fields.city,
+      state: fields.state,
+      country: fields.country,
       startDate: fields.startDate,
       endDate: fields.endDate,
       registrationDeadline: fields.registrationDeadline || undefined,
@@ -293,7 +304,7 @@ router.put("/:id", requireAuth, async (request, response) => {
     if (!isOwner && !isAdmin) return response.status(404).json({ message: "Hackathon not found." });
     if (!isAdmin && event.status !== "pending") return response.status(409).json({ message: "Only pending submissions can be edited." });
     const input = modelInput(event);
-    for (const field of ["title", "organizerName", "description", "themes", "requiredSkills", "mode", "location", "startDate", "endDate", "registrationDeadline", "teamSizeMin", "teamSizeMax", "registrationLink"]) {
+    for (const field of ["title", "organizerName", "description", "themes", "requiredSkills", "problemStatements", "mode", "location", "city", "state", "country", "startDate", "endDate", "registrationDeadline", "teamSizeMin", "teamSizeMax", "registrationLink"]) {
       if (Object.hasOwn(request.body || {}, field)) input[field] = request.body[field];
     }
     const fields = validateHackathonInput(input);
@@ -304,8 +315,12 @@ router.put("/:id", requireAuth, async (request, response) => {
       description: fields.description,
       themes: fields.themes,
       requiredSkills: fields.requiredSkills,
+      problemStatements: fields.problemStatements.map((problem) => ({ ...(problem.id ? { _id: problem.id } : {}), title: problem.title, description: problem.description, suggestedSkills: problem.suggestedSkills })),
       mode: fields.mode,
       location: fields.location,
+      city: fields.city,
+      state: fields.state,
+      country: fields.country,
       startDate: fields.startDate,
       endDate: fields.endDate,
       registrationDeadline: fields.registrationDeadline || undefined,

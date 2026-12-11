@@ -43,6 +43,7 @@ const clone = (value) => {
 };
 const idOf = (value) => String(value?._id ?? value);
 function matches(value, condition) {
+  if (condition instanceof RegExp) return condition.test(String(value || ""));
   if (condition && typeof condition === "object" && !(condition instanceof Date) && !Array.isArray(condition)) {
     if ("$in" in condition) return condition.$in.some((item) => idOf(value) === idOf(item));
     if ("$ne" in condition) return idOf(value) !== idOf(condition.$ne);
@@ -72,7 +73,7 @@ before(() => {
   url = `http://127.0.0.1:${server.address().port}`;
   originals = {
     studentFindById: Student.findById, studentFind: Student.find,
-    hackathonFind: Hackathon.find,
+    hackathonFind: Hackathon.find, hackathonFindById: Hackathon.findById,
     teamFindById: Team.findById, teamFind: Team.find, teamFindOneAndUpdate: Team.findOneAndUpdate, teamUpdateOne: Team.updateOne,
     invitationUpdateMany: Invitation.updateMany,
     requestFind: JoinRequest.find, requestFindById: JoinRequest.findById, requestExists: JoinRequest.exists, requestCount: JoinRequest.countDocuments,
@@ -82,6 +83,7 @@ before(() => {
   Student.findById = (id) => query(students.find((student) => idOf(student) === idOf(id)) || null);
   Student.find = (filter = {}) => query(students.filter((student) => !filter._id || matches(student._id, filter._id)));
   Hackathon.find = (filter = {}) => query(events.filter((event) => matchesFilter(event, filter)));
+  Hackathon.findById = (id) => query(events.find((event) => idOf(event._id) === idOf(id)) || null);
   Team.findById = (id) => query(teams.get(idOf(id)) || null);
   Team.find = (filter = {}) => query([...teams.values()].filter((team) => matchesFilter(team, filter)));
   Team.findOneAndUpdate = (filter, update) => {
@@ -117,7 +119,7 @@ before(() => {
 after(() => {
   server.close();
   Object.assign(Student, { findById: originals.studentFindById, find: originals.studentFind });
-  Hackathon.find = originals.hackathonFind;
+  Object.assign(Hackathon, { find: originals.hackathonFind, findById: originals.hackathonFindById });
   Object.assign(Team, { findById: originals.teamFindById, find: originals.teamFind, findOneAndUpdate: originals.teamFindOneAndUpdate, updateOne: originals.teamUpdateOne });
   Invitation.updateMany = originals.invitationUpdateMany;
   Object.assign(JoinRequest, { find: originals.requestFind, findById: originals.requestFindById, exists: originals.requestExists, countDocuments: originals.requestCount, create: originals.requestCreate, updateMany: originals.requestUpdateMany, updateOne: originals.requestUpdateOne, findOneAndUpdate: originals.requestFindOneAndUpdate });
@@ -158,6 +160,44 @@ test("open team search normalizes skills, searches descriptions, and paginates",
   assert.equal(body.items[0].teamId, teamId);
   const noMatches = await request("/api/teams/open?skill=Python");
   assert.equal((await noMatches.json()).total, 0);
+});
+
+test("open-team filters city, state, mode and attendable events while returning compatibility", async () => {
+  const event = events.find((item) => idOf(item._id) === eventId);
+  Object.assign(event, { mode: "in-person", city: "Pune", state: "Maharashtra", country: "India" });
+  const student = students.find((item) => item._id === outsiderId);
+  Object.assign(student, { homeCity: "Chennai", homeState: "Tamil Nadu", country: "India", travelPreference: "local" });
+  try {
+    const blocked = await (await request(`/api/teams/open?city=pune&state=maharashtra&mode=in-person&attend=true`, { id: outsiderId })).json();
+    assert.equal(blocked.items.length, 0);
+    const visible = await (await request(`/api/teams/open?city=pune&attend=false`, { id: outsiderId })).json();
+    assert.equal(visible.items.length, 1);
+    assert.equal(visible.items[0].eventCompatibility.status, "cannot_travel");
+    assert.equal(visible.items[0].eventCompatibility.canShareCosts, false);
+  } finally {
+    for (const field of ["mode", "city", "state", "country"]) delete event[field];
+    for (const field of ["homeCity", "homeState", "country", "travelPreference"]) delete student[field];
+  }
+});
+
+test("problem filter does not let a student browse another team in the same hackathon", async () => {
+  const problemA = "65c000000000000000000111";
+  const problemB = "65c000000000000000000112";
+  const event = events.find((item) => idOf(item._id) === eventId);
+  event.problemStatements = [{ _id: problemA, title: "Accessible travel" }, { _id: problemB, title: "Green campus" }];
+  const current = teams.get(teamId);
+  current.problemStatementId = problemA;
+  current.members.push(applicantId);
+  teams.set("66c000000000000000000199", { _id: "66c000000000000000000199", eventId, problemStatementId: problemB, leaderId, members: [leaderId], maxSize: 4, status: "recruiting", name: "Green Crew", requiredSkills: ["React"], createdAt: new Date() });
+  try {
+    const response = await request(`/api/teams/open?eventId=${eventId}&problemStatementId=${problemB}`, { id: applicantId });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.deepEqual(body.items.map((item) => item.name), []);
+    assert.equal(body.meta.reason, "alreadyInTeam");
+    assert.deepEqual(body.problemCounts.map((item) => item.openTeamsCount), [1, 1]);
+    assert.equal(body.total, 0);
+  } finally { delete event.problemStatements; }
 });
 
 test("empty open-team reason is alreadyInTeam for a student who joined the selected event", async () => {

@@ -1,10 +1,13 @@
 import mongoose from "mongoose";
+import Hackathon from "./Hackathon.js";
+import { problemStatementValidationError } from "../services/teamSlots.js";
 
 const { Schema } = mongoose;
 
 const teamSchema = new Schema(
   {
     eventId: { type: Schema.Types.ObjectId, ref: "Hackathon", required: true, index: true },
+    problemStatementId: { type: Schema.Types.ObjectId, default: null, immutable: true },
     leaderId: { type: Schema.Types.ObjectId, ref: "Student", required: true },
     // New teams store the leader and all accepted members together in `members`.
     members: {
@@ -57,6 +60,13 @@ const teamSchema = new Schema(
 teamSchema.pre("validate", function validateMembersAndCapacity() {
   if (this.maxSize == null) this.maxSize = 4;
   if (this.members === undefined && this.leaderId) this.members = [this.leaderId];
+});
+
+teamSchema.pre("validate", async function validateProblemSlot() {
+  if (!this.isNew || !this.eventId || Hackathon.db.readyState !== 1) return;
+  const event = await Hackathon.findById(this.eventId).select("problemStatements._id").lean();
+  const message = problemStatementValidationError(event, this.problemStatementId);
+  if (message) this.invalidate("problemStatementId", message);
 });
 
 teamSchema.index({ eventId: 1, status: 1 });

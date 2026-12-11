@@ -86,7 +86,7 @@ before(() => {
     let modifiedCount = 0;
     for (const item of invites) {
       const matches = (!filter._id || (filter._id.$ne ? String(item._id) !== String(filter._id.$ne) : String(item._id) === String(filter._id)))
-        && (!filter.teamId || String(item.teamId) === String(filter.teamId))
+        && (!filter.teamId || (filter.teamId.$in ? filter.teamId.$in.some((id) => String(id) === String(item.teamId)) : String(item.teamId) === String(filter.teamId)))
         && (!filter.invitedStudentId || String(item.invitedStudentId) === String(filter.invitedStudentId))
         && (!filter.eventId || String(item.eventId) === String(filter.eventId))
         && (!filter.status || item.status === filter.status)
@@ -133,7 +133,14 @@ test("send invitation rejects unavailable students, duplicate invites, and overl
   assert.equal((await request(`/api/teams/${teamId}/invitations`, { method: "POST", body: { studentId: inviteeTwoId } })).status, 404);
   team.members = [leaderId];
   otherTeam.eventId = eventId;
-  assert.equal((await request(`/api/teams/${teamId}/invitations`, { method: "POST", body: { studentId: outsiderId } })).status, 404);
+  team.problemStatementId = "problem-a";
+  otherTeam.problemStatementId = "problem-b";
+  assert.equal((await request(`/api/teams/${teamId}/invitations`, { method: "POST", body: { studentId: outsiderId } })).status, 404, "membership in any team for this hackathon blocks an invitation");
+  invites = [];
+  otherTeam.problemStatementId = "problem-a";
+  assert.equal((await request(`/api/teams/${teamId}/invitations`, { method: "POST", body: { studentId: outsiderId } })).status, 404, "membership in any problem team for this hackathon blocks an invitation");
+  team.problemStatementId = null;
+  otherTeam.problemStatementId = null;
   otherTeam.eventId = "65c000000000000000000299";
   assert.equal((await request(`/api/teams/${teamId}/invitations`, { method: "POST", body: { studentId: inviteeId, message: "x".repeat(301) } })).status, 400);
   assert.equal((await request(`/api/teams/${teamId}/invitations`, { method: "POST", body: { studentId: inviteeId } })).status, 201);

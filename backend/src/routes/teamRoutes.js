@@ -1,4 +1,5 @@
 import { Router } from "express";
+import mongoose from "mongoose";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import Hackathon from "../models/Hackathon.js";
 import Student from "../models/Student.js";
@@ -7,9 +8,13 @@ import Rating from "../models/Rating.js";
 import JoinRequest from "../models/JoinRequest.js";
 import { requireAuth } from "../middleware/auth.js";
 import { cleanSkillLabels, normalizeSkills, skillComparisonKey } from "../utils/skills.js";
-import { analyzeProjectRequirements } from "../services/aiExtractor.js";
+import { analyzeProjectRequirements, isAIEnabled } from "../services/aiExtractor.js";
 import { suggestRequirementsFromKeywords } from "../services/requirementKeywords.js";
-import { buildMatches, collectTakenStudentIds, membersForMatching } from "../services/matchingService.js";
+import { buildMatches, collectTakenStudentIds, membersForMatching, rankCandidates } from "../services/matchingService.js";
+import { matchingWeights } from "../config/matching.js";
+import { eventCompatibility } from "../services/eventCompatibility.js";
+import { findStudentTeamForSlot, problemStatementValidationError, studentHasTeamForSlot } from "../services/teamSlots.js";
+import { allowedProjectRoles } from "../utils/profileOptions.js";
 
 const router = Router();
 const requirementLimiter = rateLimit({
@@ -28,7 +33,7 @@ const matchingLimiter = rateLimit({
   keyGenerator: (request) => request.user?._id ? String(request.user._id) : ipKeyGenerator(request.ip),
   message: { message: "Too many matching requests. Please try again in 15 minutes." },
 });
-const allowedRoles = new Set(["Frontend", "Backend", "Database", "UI/UX", "Mobile", "DevOps", "ML/AI", "Data", "Testing", "Product", "Presentation", "Hardware", "Game Dev"]);
+const allowedRoles = new Set(allowedProjectRoles);
 const validId = (id) => /^[a-f\d]{24}$/i.test(String(id || ""));
 const sameId = (a, b) => String(a?._id ?? a) === String(b?._id ?? b);
 const todayUtc = () => { const date = new Date(); date.setUTCHours(0, 0, 0, 0); return date; };
@@ -41,6 +46,11 @@ const teamStatus = (team) => team.status === "closed" ? "closed" : membersFor(te
 const safeProjectLink = (value) => {
   if (typeof value !== "string" || !/^https?:\/\//i.test(value)) return "";
   try { const url = new URL(value); return /^https?:$/.test(url.protocol) && url.hostname ? value : ""; }
+  catch { return ""; }
+};
+const safeHttpsLink = (value) => {
+  if (typeof value !== "string" || !/^https:\/\//i.test(value)) return "";
+  try { const url = new URL(value); return url.protocol === "https:" && url.hostname && !url.username && !url.password ? value : ""; }
   catch { return ""; }
 };
 
@@ -59,7 +69,7 @@ async function getMembers(team) {
 
 async function teamDetail(team, includeMemberEmails = false, viewer = null) {
   const [hackathon, students] = await Promise.all([
-    Hackathon.findById(team.eventId).select("name startDate endDate mode status teamSizeMin teamSizeMax").lean(),
+    Hackathon.findById(team.eventId).select("name startDate endDate mode location city state country status teamSizeMin teamSizeMax problemStatements").lean(),
     getMembers(team),
   ]);
   const members = membersFor(team).map((memberId) => students.find((student) => sameId(student._id, memberId))).filter(Boolean);
@@ -69,19 +79,21 @@ async function teamDetail(team, includeMemberEmails = false, viewer = null) {
     const isMember = membersFor(team).some((memberId) => sameId(memberId, viewer._id));
     const [pendingRequest, eventTeams] = await Promise.all([
       JoinRequest.findOne({ teamId: team._id, studentId: viewer._id, status: "pending", expiresAt: { $gt: new Date() } }).select("_id").lean(),
-      Team.find({ eventId: team.eventId }).select("_id leaderId members").lean(),
+      Team.find({ eventId: team.eventId }).select("_id eventId problemStatementId leaderId members").lean(),
     ]);
-    const hasTeamForEvent = eventTeams.some((eventTeam) => membersFor(eventTeam).some((memberId) => sameId(memberId, viewer._id)));
+    const hasTeamForProblem = studentHasTeamForSlot(viewer._id, team, eventTeams);
     viewerState = {
       isMember,
       requestStatus: pendingRequest ? "pending" : "none",
       requestId: pendingRequest ? String(pendingRequest._id) : null,
-      myTeamForEvent: hasTeamForEvent && !isMember,
+      myTeamForEvent: hasTeamForProblem && !isMember,
+      myTeamForProblem: hasTeamForProblem && !isMember,
       availability: viewer.availability || null,
       isStudent: viewer.role === "student",
       eventEnded: Boolean(hackathon?.endDate && new Date(hackathon.endDate) < new Date()),
     };
   }
+  const selectedProblem = (hackathon?.problemStatements || []).find((problem) => sameId(problem._id, team.problemStatementId));
   return {
     team: {
       id: String(team._id), name: team.name || team.projectName || "Hackathon team",
@@ -90,7 +102,8 @@ async function teamDetail(team, includeMemberEmails = false, viewer = null) {
       status: teamStatus(team), createdAt: team.createdAt,
       leader: leader ? { id: String(leader._id), fullName: leader.fullName, year: leader.year } : null,
       members: members.map(({ _id, fullName, year, branch, skills, availability, email }) => ({ id: String(_id), fullName, year, branch: branch || "", skills: normalizeSkills(skills), availability, ...(includeMemberEmails ? { email } : {}) })),
-      hackathon: hackathon ? { id: String(hackathon._id), title: hackathon.name, startDate: hackathon.startDate, endDate: hackathon.endDate, mode: hackathon.mode } : null,
+      hackathon: hackathon ? { id: String(hackathon._id), title: hackathon.name, startDate: hackathon.startDate, endDate: hackathon.endDate, mode: hackathon.mode, location: hackathon.location || "", city: hackathon.city || "", state: hackathon.state || "", country: hackathon.country || "" } : null,
+      problemStatement: selectedProblem ? { id: String(selectedProblem._id), title: selectedProblem.title, description: selectedProblem.description || "", suggestedSkills: normalizeSkills(selectedProblem.suggestedSkills) } : null,
       skillCoverage: coverageFor(team, members),
       ...(viewerState ? { viewer: viewerState } : {}),
     },
@@ -138,38 +151,61 @@ router.post("/analyze-requirements", requireAuth, requirementLimiter, async (req
   const body = request.body || {};
   let description;
   try {
-    description = cleanText(body.projectDescription, 3000, "Project description", true);
+    description = body.projectDescription === undefined || body.projectDescription === null ? "" : cleanText(body.projectDescription, 3000, "Project description");
   } catch (error) {
     return response.status(400).json({ message: error.message });
   }
-  if (description.length < 20) return response.status(400).json({ message: "Project description must be at least 20 characters." });
   if (body.currentSkills !== undefined && (!Array.isArray(body.currentSkills) || body.currentSkills.some((skill) => typeof skill !== "string") || body.currentSkills.length > 50)) {
     return response.status(400).json({ message: "Current skills must be a list of up to 50 text values." });
   }
   const currentSkills = body.currentSkills || [];
+  if (body.eventId !== undefined && body.eventId !== "" && !validId(body.eventId)) return response.status(400).json({ message: "Choose a valid hackathon." });
+  if (body.problemStatementId !== undefined && body.problemStatementId !== "" && !validId(body.problemStatementId)) return response.status(400).json({ message: "Choose a valid problem statement." });
+  if (body.problemStatementId && !body.eventId) return response.status(400).json({ message: "Choose a hackathon before choosing a problem statement." });
   const context = {};
-  if (body.eventId && validId(body.eventId)) {
+  let problemStatement = null;
+  if (body.eventId) {
     try {
-      const event = await Hackathon.findOne({ _id: body.eventId, status: "approved" }).select("name themes requiredSkills").lean();
-      if (event) context.hackathon = { name: event.name, themes: event.themes || [], requiredSkills: normalizeSkills(event.requiredSkills) };
+      const event = await Hackathon.findOne({ _id: body.eventId, status: "approved" }).select("name themes requiredSkills problemStatements").lean();
+      if (!event) return response.status(400).json({ message: "Choose an approved hackathon." });
+      context.hackathon = { name: event.name, themes: event.themes || [], requiredSkills: normalizeSkills(event.requiredSkills) };
+      if (body.problemStatementId) {
+        problemStatement = (event.problemStatements || []).find((item) => sameId(item._id, body.problemStatementId));
+        if (!problemStatement) return response.status(400).json({ message: "Choose a problem statement from this hackathon." });
+        context.problemStatement = { title: problemStatement.title, description: problemStatement.description || "", suggestedSkills: normalizeSkills(problemStatement.suggestedSkills) };
+      }
     } catch {
-      // Suggestions remain usable if optional hackathon context cannot be loaded.
+      return response.status(400).json({ message: "Could not load that hackathon. Please choose it again." });
     }
   }
 
-  const hasAIConfig = Boolean(process.env.AI_PROVIDER?.trim() && process.env.AI_API_KEY?.trim() && process.env.AI_MODEL?.trim());
+  const problemText = problemStatement ? [problemStatement.title, problemStatement.description].filter(Boolean).join(" ") : "";
+  const combinedDescription = [problemText, description].filter(Boolean).join("\n");
+  if (combinedDescription.trim().length < 20) return response.status(400).json({ message: "Add at least 20 characters across the problem statement and project description." });
+  if (problemStatement) context.untrustedProblemStatement = { title: problemStatement.title, description: problemStatement.description || "" };
+
+  const withProblemSkills = (suggestions) => ({
+    ...suggestions,
+    skills: [
+      ...(problemStatement?.suggestedSkills || []).map((name) => ({ name, reason: "Listed by the hackathon for this problem." })),
+      ...(suggestions.skills || []),
+    ],
+  });
+  const keywordSuggestions = () => suggestRequirementsFromKeywords(combinedDescription);
+
+  const hasAIConfig = isAIEnabled();
   if (hasAIConfig) {
     try {
-      const cleaned = cleanSuggestionResults(await analyzeProjectRequirements(description, context), currentSkills);
-      if (cleaned.skills.length || cleaned.roles.length) return response.json({ source: "ai", ...cleaned });
+      const cleaned = cleanSuggestionResults(withProblemSkills(await analyzeProjectRequirements(combinedDescription, context)), currentSkills);
+      if (cleaned.skills.length || cleaned.roles.length) return response.json({ source: "ai", ...cleaned, aiEnabled: true });
     } catch {
       // Keep the description and provider key out of logs and use local suggestions instead.
     }
-    const fallback = cleanSuggestionResults(suggestRequirementsFromKeywords(description), currentSkills);
-    return response.json({ source: "keywords", ...fallback, notice: "AI is not available right now. These are keyword-based suggestions." });
+    const fallback = cleanSuggestionResults(withProblemSkills(keywordSuggestions()), currentSkills);
+    return response.json({ source: "keywords", ...fallback, aiEnabled: true, notice: "AI is not available right now. These are keyword-based suggestions." });
   }
 
-  return response.json({ source: "keywords", ...cleanSuggestionResults(suggestRequirementsFromKeywords(description), currentSkills), notice: "These are keyword-based suggestions, not AI. Please review them before saving." });
+  return response.json({ source: "keywords", ...cleanSuggestionResults(withProblemSkills(keywordSuggestions()), currentSkills), aiEnabled: false, notice: "These are keyword-based suggestions, not AI. Please review them before saving." });
 });
 
 router.post("/", requireAuth, async (request, response) => {
@@ -194,10 +230,13 @@ router.post("/", requireAuth, async (request, response) => {
     if (!Number.isInteger(maxSize) || maxSize < minSize || maxSize > maxAllowed) return response.status(400).json({ message: `Team size must be between ${minSize} and ${maxAllowed} for this hackathon.` });
     if (typeof request.body.lookingForMembers !== "boolean") return response.status(400).json({ message: "Choose whether your team is looking for members." });
 
-    const existing = await Team.findOne({ eventId, members: request.user._id });
+    const problemStatementId = request.body.problemStatementId || null;
+    const slotError = problemStatementValidationError(hackathon, problemStatementId);
+    if (slotError) return response.status(400).json({ message: slotError });
+    const existing = await findStudentTeamForSlot(request.user._id, { eventId, problemStatementId }, Team);
     if (existing) return response.status(409).json({ message: `You already belong to “${existing.name || existing.projectName || "another team"}” for this hackathon.`, teamId: String(existing._id) });
     const team = await Team.create({
-      eventId, name: teamName, projectDescription, requiredSkills, maxSize,
+      eventId, problemStatementId, name: teamName, projectDescription, requiredSkills, maxSize,
       lookingForMembers: request.body.lookingForMembers,
       // Identity, membership and state always come from the signed-in account/server.
       leaderId: request.user._id, members: [request.user._id], status: "recruiting",
@@ -205,7 +244,7 @@ router.post("/", requireAuth, async (request, response) => {
     return response.status(201).json(await teamDetail(team, true));
   } catch (error) {
     if (error?.code === 11000) {
-      const existing = await Team.findOne({ eventId, members: request.user._id });
+      const existing = await findStudentTeamForSlot(request.user._id, { eventId, problemStatementId: request.body.problemStatementId || null }, Team);
       return response.status(409).json({ message: `You already belong to “${existing?.name || "another team"}” for this hackathon.`, teamId: existing ? String(existing._id) : undefined });
     }
     if (error.status === 400 || error.name === "ValidationError") return response.status(400).json({ message: error.message || "Check the team details." });
@@ -217,8 +256,9 @@ router.get("/mine", requireAuth, async (request, response) => {
   try {
     const teams = await Team.find({ $or: [{ leaderId: request.user._id }, { members: request.user._id }] }).sort({ createdAt: -1 }).lean();
     const items = await Promise.all(teams.map(async (team) => {
-      const [hackathon, students] = await Promise.all([Hackathon.findById(team.eventId).select("name").lean(), getMembers(team)]);
-      return { id: String(team._id), name: team.name || team.projectName || "Hackathon team", hackathon: hackathon ? { id: String(hackathon._id), title: hackathon.name } : null, memberCount: team.members?.length || 0, maxSize: team.maxSize, status: teamStatus(team), lookingForMembers: team.lookingForMembers, skillCoverage: coverageFor(team, students) };
+      const [hackathon, students] = await Promise.all([Hackathon.findById(team.eventId).select("name problemStatements").lean(), getMembers(team)]);
+      const problem = (hackathon?.problemStatements || []).find((item) => sameId(item._id, team.problemStatementId));
+      return { id: String(team._id), name: team.name || team.projectName || "Hackathon team", hackathon: hackathon ? { id: String(hackathon._id), title: hackathon.name } : null, problemStatement: problem ? { id: String(problem._id), title: problem.title } : null, memberCount: team.members?.length || 0, maxSize: team.maxSize, status: teamStatus(team), lookingForMembers: team.lookingForMembers, skillCoverage: coverageFor(team, students) };
     }));
     return response.json({ items });
   } catch { return response.status(500).json({ message: "Could not load your teams." }); }
@@ -239,18 +279,57 @@ router.get("/:id/matches", requireAuth, matchingLimiter, async (request, respons
     }
 
     const [eventTeams, currentMembers, hackathon] = await Promise.all([
-      Team.find({ eventId: team.eventId }).select("leaderId members").lean(),
+      Team.find({ eventId: team.eventId }).select("eventId problemStatementId leaderId members").lean(),
       Student.find({ _id: { $in: members } }).select("skills").lean(),
-      Hackathon.findById(team.eventId).select("name themes").lean(),
+      Hackathon.findById(team.eventId).select("name themes mode location city state country").lean(),
     ]);
-    const takenStudentIds = collectTakenStudentIds(eventTeams);
+    const takenStudentIds = collectTakenStudentIds(eventTeams, team);
     const candidates = await Student.find({
       _id: { $nin: takenStudentIds },
       availability: "available",
       role: { $ne: "admin" },
-    }).select("fullName year branch skills interests projects.technologies projects.contribution").lean();
+    }).select("fullName year branch college homeCity homeState country skills interests availability participationModes travelPreference canContributeToCosts projects.technologies projects.contribution").lean();
 
-    return response.json(buildMatches({ team, members: currentMembers, candidates, hackathon }));
+    const base = buildMatches({ team, members: currentMembers, candidates: [], hackathon });
+    if (!base.missingSkills.length || base.message) return response.json({ ...base, meta: { page: 1, limit: 20, total: 0, hasMore: false } });
+    const ranked = rankCandidates(candidates, base.missingSkills, hackathon, { ...matchingWeights, maxResults: candidates.length || 1 });
+    const ids = ranked.map((candidate) => candidate.studentId);
+    const ratings = ids.length ? await Rating.aggregate([{ $match: { toStudentId: { $in: ids.map((id) => new mongoose.Types.ObjectId(id)) } } }, { $group: { _id: "$toStudentId", average: { $avg: "$score" }, count: { $sum: 1 } } }]) : [];
+    const ratingsById = new Map(ratings.map((rating) => [String(rating._id), rating]));
+    const studentById = new Map(candidates.map((student) => [String(student._id), student]));
+    const queryText = (value) => typeof value === "string" ? value.trim().slice(0, 100).toLocaleLowerCase() : "";
+    const q = queryText(request.query.q); const skillKey = request.query.skill ? skillComparisonKey(String(request.query.skill)) : "";
+    const city = queryText(request.query.city); const state = queryText(request.query.state); const college = queryText(request.query.college); const branch = queryText(request.query.branch);
+    const year = queryText(request.query.year); const mode = queryText(request.query.mode); const sort = queryText(request.query.sort) || "best match";
+    if (mode && !["online", "in-person", "hybrid"].includes(mode)) return response.status(400).json({ message: "Choose a valid participation mode." });
+    if (sort !== "best match" && !["best", "rating", "name", "best-match"].includes(sort)) return response.status(400).json({ message: "Choose Best match, Rating, or Name sorting." });
+    const travelFilter = request.query.travel === "all" ? false : request.query.travel === "true" || request.query.travel === "attendable" || (!request.query.travel && ["in-person", "hybrid"].includes(hackathon?.mode));
+    const canContribute = request.query.canContribute === "true";
+    const minRating = Math.min(5, Math.max(0, Number(request.query.minRating) || 0));
+    let filtered = ranked.map((candidate) => {
+      const student = studentById.get(candidate.studentId); const rating = ratingsById.get(candidate.studentId); const visible = (rating?.count || 0) >= 3;
+      const ratingSummary = { average: visible ? Math.round(rating.average * 10) / 10 : null, count: rating?.count || 0, visible };
+      return { ...candidate, eventCompatibility: eventCompatibility(student, hackathon), ratingSummary };
+    }).filter((candidate) => {
+      const student = studentById.get(candidate.studentId); const rating = candidate.ratingSummary;
+      return (!q || candidate.fullName.toLocaleLowerCase().includes(q))
+        && (!skillKey || normalizeSkills(student.skills).some((item) => skillComparisonKey(item) === skillKey))
+        && (!city || String(student.homeCity || "").toLocaleLowerCase().includes(city))
+        && (!state || String(student.homeState || "").toLocaleLowerCase().includes(state))
+        && (!college || String(student.college || "").toLocaleLowerCase().includes(college))
+        && (!branch || String(student.branch || "").toLocaleLowerCase().includes(branch))
+        && (!year || String(student.year || "").toLocaleLowerCase() === year)
+        && (!mode || (student.participationModes || []).includes(mode))
+        && (!travelFilter || candidate.eventCompatibility.status !== "cannot_travel")
+        && (!canContribute || candidate.eventCompatibility.canShareCosts)
+        && (!minRating || (rating.visible && rating.average >= minRating));
+    });
+    if (sort === "rating") filtered.sort((a, b) => Number(b.ratingSummary.visible) - Number(a.ratingSummary.visible) || (b.ratingSummary.average || 0) - (a.ratingSummary.average || 0) || b.score - a.score);
+    else if (sort === "name") filtered.sort((a, b) => a.fullName.localeCompare(b.fullName, undefined, { sensitivity: "base" }));
+    const page = Math.max(1, Number.parseInt(request.query.page, 10) || 1);
+    const limit = Math.min(20, Math.max(1, Number.parseInt(request.query.limit, 10) || 10));
+    const total = filtered.length; const pageItems = filtered.slice((page - 1) * limit, page * limit);
+    return response.json({ ...base, candidates: pageItems, meta: { page, limit, total, hasMore: page * limit < total } });
   } catch {
     return response.status(500).json({ message: "Could not find teammates for this team." });
   }
@@ -267,8 +346,8 @@ router.get("/:id/candidates/:studentId", requireAuth, matchingLimiter, async (re
     const maxSize = Number(team.maxSize) || 4;
     if (team.status !== "recruiting" || currentMembers.length >= maxSize) return response.status(400).json({ message: "This team is full or closed." });
 
-    const eventTeams = await Team.find({ eventId: team.eventId }).select("leaderId members").lean();
-    const takenStudentIds = collectTakenStudentIds(eventTeams);
+    const eventTeams = await Team.find({ eventId: team.eventId }).select("eventId problemStatementId leaderId members").lean();
+    const takenStudentIds = collectTakenStudentIds(eventTeams, team);
     const student = await Student.findOne({
       $and: [
         { _id: request.params.studentId },
@@ -276,7 +355,7 @@ router.get("/:id/candidates/:studentId", requireAuth, matchingLimiter, async (re
       ],
       availability: "available",
       role: { $ne: "admin" },
-    }).select("fullName year branch availability skills interests projects.title projects.technologies projects.contribution projects.url projects.demoLink").lean();
+    }).select("fullName year branch college homeCity homeState country bio linkedinUrl preferredRoles availability skills interests projects.title projects.technologies projects.contribution projects.url projects.demoLink").lean();
     if (!student) return response.status(404).json({ message: "Eligible student not found." });
 
     const [ratingSummary] = await Rating.aggregate([
@@ -291,6 +370,13 @@ router.get("/:id/candidates/:studentId", requireAuth, matchingLimiter, async (re
         fullName: student.fullName,
         year: student.year,
         branch: student.branch || "",
+        college: student.college || "",
+        homeCity: student.homeCity || "",
+        homeState: student.homeState || "",
+        country: student.country || "",
+        bio: student.bio || "",
+        preferredRoles: (student.preferredRoles || []).slice(0, 6),
+        linkedinUrl: safeHttpsLink(student.linkedinUrl),
         availability: student.availability,
         skills: normalizeSkills(student.skills),
         interests: student.interests || [],

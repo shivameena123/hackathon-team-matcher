@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { normalizedSkillKey } from "../auth/profileSkills";
+import { ProblemStatementBadge } from "./ProblemStatements.jsx";
 
 export function JoinRequestAction({ team, loggedIn = true, onRequest, onCancel }) {
   const detailPath = `/teams/${team.teamId || team.id}`;
   let unavailableReason = "";
   if (team.isMember) unavailableReason = "You are in this team";
   else if (team.requestStatus === "pending") unavailableReason = "Requested";
-  else if (team.myTeamForEvent) unavailableReason = "You already have a team for this hackathon";
+  else if (team.myTeamForProblem || team.myTeamForEvent) unavailableReason = "You already have a team for this hackathon";
   else if (team.eventEnded) unavailableReason = "This hackathon has ended";
   else if (team.availability && team.availability !== "available") unavailableReason = "Set yourself to Available to request";
   else if (team.status === "full" || team.memberCount >= team.maxSize) unavailableReason = "Team is full";
@@ -55,7 +56,9 @@ export function FindTeamCard({ team, loggedIn = true, onRequest, onCancel, navig
   return <article className="find-team-card" key={team.teamId || team.id}>
     <div className="find-team-card-head"><div><p className="hackathon-eyebrow">{team.eventName || team.event?.name || team.hackathon?.title}</p><h2>{team.name}</h2></div><span className="find-fit-badge">{team.fit?.percent || 0}% fit</span></div>
     {team.projectDescription && <p className="find-project-description">{team.projectDescription}</p>}
-    {team.leaderName && <p className="find-team-leader">Led by {team.leaderName}</p>}
+    {team.leaderName && <p className="find-team-leader">Led by {team.leaderId ? <Link to={`/students/${team.leaderId}`}>{team.leaderName}</Link> : team.leaderName}</p>}
+    {team.eventCompatibility && <p className={`candidate-compatibility compatibility-${team.eventCompatibility.status}`}>{team.eventCompatibility.label}{team.eventCompatibility.canShareCosts && <span className="can-share-costs-chip">Can share costs</span>}</p>}
+    <ProblemStatementBadge problemStatement={team.problemStatement} />
     <p className="find-team-size">{team.memberCount} of {team.maxSize} members</p>
     <div className="find-chip-group"><strong>Skills needed</strong><div className="event-chips">{team.missingSkills?.length ? team.missingSkills.map((name) => <span className="event-chip missing-chip" key={normalizedSkillKey(name)}>{name}</span>) : <span className="find-no-skills">No missing skills</span>}</div></div>
     <div className="find-chip-group"><strong>You match</strong><div className="event-chips">{team.fit?.matchedSkills?.length ? team.fit.matchedSkills.map((name) => <span className="event-chip skill-chip" key={normalizedSkillKey(name)}>{name}</span>) : <span className="find-muted">No matching missing skills yet</span>}</div></div>

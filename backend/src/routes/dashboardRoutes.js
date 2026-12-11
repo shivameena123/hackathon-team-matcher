@@ -49,7 +49,7 @@ async function studentDashboard(student) {
   const listedTeamIds = listedTeams.map((team) => team._id);
   const [memberStudents, hackathons, taskGroups, openTeamTasks] = await Promise.all([
     allMemberIds.length ? Student.find({ _id: { $in: allMemberIds } }).select("_id skills").lean() : [],
-    eventIds.length ? Hackathon.find({ _id: { $in: eventIds } }).select("_id name").lean() : [],
+    eventIds.length ? Hackathon.find({ _id: { $in: eventIds } }).select("_id name problemStatements").lean() : [],
     listedTeamIds.length ? Task.aggregate([
       { $match: { teamId: { $in: listedTeamIds }, assigneeId: userId, status: { $in: ["todo", "doing"] } } },
       { $group: { _id: "$teamId", count: { $sum: 1 } } },
@@ -64,8 +64,10 @@ async function studentDashboard(student) {
     const members = membersFor(team);
     const skillKeys = new Set(members.flatMap((memberId) => normalizeSkills(studentById.get(String(memberId))?.skills || []).map(skillComparisonKey)));
     const missingSkillsCount = normalizeSkills(team.requiredSkills || []).filter((skill) => !skillKeys.has(skillComparisonKey(skill))).length;
+    const problem = (eventById.get(String(team.eventId))?.problemStatements || []).find((item) => sameId(item._id, team.problemStatementId));
     return {
       id: String(team._id), name: teamName(team), eventName: eventById.get(String(team.eventId))?.name || "Hackathon",
+      problemStatement: problem ? { id: String(problem._id), title: problem.title } : null,
       status: team.status === "recruiting" ? "open" : team.status, memberCount: members.length, maxSize: team.maxSize,
       isLeader: sameId(team.leaderId, userId), openTasks: taskCountByTeam.get(String(team._id)) || 0, missingSkillsCount,
     };

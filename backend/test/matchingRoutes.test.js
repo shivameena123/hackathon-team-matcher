@@ -32,6 +32,7 @@ const students = [
 
 let activeTeam;
 let matchingTeams;
+let activeHackathon;
 let teamWrites;
 let queryLog;
 let url;
@@ -77,7 +78,7 @@ before(() => {
     return { select() { return this; }, lean() { return Promise.resolve(clone(matchingTeams)); } };
   };
   Team.create = async () => { teamWrites += 1; throw new Error("matching must not create teams"); };
-  Hackathon.findById = (id) => chain(String(id) === String(eventId) ? { _id: eventId, name: "Campus Hackathon", themes: ["AI", "Accessibility"] } : null);
+  Hackathon.findById = (id) => chain(String(id) === String(eventId) ? activeHackathon : null);
   Rating.aggregate = async () => [];
 });
 
@@ -93,9 +94,10 @@ beforeEach(() => {
   queryLog = { student: [], team: [] };
   teamWrites = 0;
   activeTeam = { _id: teamId, eventId, leaderId, members: [leaderId, memberId], maxSize: 5, status: "recruiting", requiredSkills: ["node js", "MongoDB"], projectDescription: "A campus project" };
+  activeHackathon = { _id: eventId, name: "Campus Hackathon", themes: ["AI", "Accessibility"] };
   matchingTeams = [
-    { _id: teamId, leaderId, members: [leaderId, memberId] },
-    { _id: otherTeamId, leaderId: eventMemberId, members: [eventMemberId], status: "closed" },
+    { _id: teamId, eventId, problemStatementId: null, leaderId, members: [leaderId, memberId] },
+    { _id: otherTeamId, eventId, problemStatementId: null, leaderId: eventMemberId, members: [eventMemberId], status: "closed" },
   ];
 });
 
@@ -133,7 +135,7 @@ test("returns ranked public candidates and excludes busy, admin and same-event m
   assert.equal(candidatesQuery.availability, "available");
   assert.equal(candidatesQuery.role.$ne, "admin");
   assert.ok(body.candidates.every((candidate) => !("email" in candidate) && !("passwordHash" in candidate) && !("projects" in candidate)));
-  const publicFields = ["branch", "breakdown", "fullName", "matchedSkills", "reason", "score", "studentId", "year"];
+  const publicFields = ["branch", "breakdown", "eventCompatibility", "fullName", "matchedSkills", "ratingSummary", "reason", "score", "studentId", "year"];
   assert.deepEqual(body.candidates.map((candidate) => Object.keys(candidate).sort()), Array.from({ length: body.candidates.length }, () => publicFields));
   assert.equal(teamWrites, 0);
 });
@@ -188,6 +190,13 @@ test("candidate preview returns only allowed profile data and performs no writes
     fullName: "Ava Eligible",
     year: 2,
     branch: "Computer Science",
+    college: "",
+    homeCity: "",
+    homeState: "",
+    country: "",
+    bio: "",
+    preferredRoles: [],
+    linkedinUrl: "",
     availability: "available",
     skills: ["MongoDB", "React"],
     interests: ["AI", "Design"],
@@ -203,4 +212,54 @@ test("candidate preview returns only allowed profile data and performs no writes
   assert.ok(!JSON.stringify(body).includes("@example.com"));
   assert.ok(!JSON.stringify(body).includes("passwordHash"));
   assert.equal(teamWrites, 0);
+});
+
+test("match filters run before paging and keep the matching score unchanged", async () => {
+  const allResponse = await get(`/api/teams/${teamId}/matches?limit=20`);
+  const all = await allResponse.json();
+  assert.equal(all.meta.limit, 20);
+  assert.equal(all.meta.page, 1);
+  assert.equal(all.meta.total, 2);
+  const pageOne = await (await get(`/api/teams/${teamId}/matches?limit=1`)).json();
+  assert.equal(pageOne.candidates.length, 1);
+  assert.equal(pageOne.meta.hasMore, true);
+  const filteredResponse = await get(`/api/teams/${teamId}/matches?q=Ava&limit=20`);
+  const filtered = await filteredResponse.json();
+  assert.equal(filtered.meta.total, 1);
+  assert.equal(filtered.candidates[0].fullName, "Ava Eligible");
+  assert.equal(filtered.candidates[0].score, all.candidates.find((candidate) => candidate.studentId === eligibleId)?.score);
+  assert.equal("email" in filtered.candidates[0], false);
+  assert.equal(typeof filtered.candidates[0].eventCompatibility.status, "string");
+  assert.equal(filtered.candidates[0].ratingSummary.visible, false);
+});
+
+test("match filters reject unsupported event modes", async () => {
+  const response = await get(`/api/teams/${teamId}/matches?mode=onsite`);
+  assert.equal(response.status, 400);
+});
+
+test("attendable filtering defaults on only for in-person and hybrid events", async () => {
+  const away = students.find((student) => student._id === otherEventId);
+  Object.assign(away, { homeCity: "Chennai", homeState: "Tamil Nadu", country: "India", travelPreference: "local" });
+  activeHackathon = { ...activeHackathon, mode: "in-person", city: "Pune", state: "Maharashtra", country: "India" };
+  const defaultOn = await (await get(`/api/teams/${teamId}/matches`)).json();
+  assert.deepEqual(defaultOn.candidates.map((candidate) => candidate.fullName), ["Ava Eligible"]);
+  const showAll = await (await get(`/api/teams/${teamId}/matches?travel=all`)).json();
+  assert.equal(showAll.candidates.length, 2);
+  activeHackathon.mode = "online";
+  const online = await (await get(`/api/teams/${teamId}/matches`)).json();
+  assert.equal(online.candidates.length, 2);
+  Object.assign(away, { homeCity: undefined, homeState: undefined, country: undefined, travelPreference: undefined });
+});
+
+test("mode, cost and visible-rating filters apply before paging", async () => {
+  const ava = students.find((student) => student._id === eligibleId);
+  Object.assign(ava, { participationModes: ["hybrid"], canContributeToCosts: true });
+  const filtered = await (await get(`/api/teams/${teamId}/matches?mode=hybrid&canContribute=true&limit=1`)).json();
+  assert.equal(filtered.meta.total, 1);
+  assert.equal(filtered.meta.limit, 1);
+  assert.equal(filtered.candidates[0].eventCompatibility.canShareCosts, true);
+  const noVisibleRatings = await (await get(`/api/teams/${teamId}/matches?minRating=4`)).json();
+  assert.equal(noVisibleRatings.candidates.length, 0);
+  Object.assign(ava, { participationModes: undefined, canContributeToCosts: undefined });
 });

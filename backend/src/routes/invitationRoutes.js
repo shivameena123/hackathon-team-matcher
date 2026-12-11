@@ -5,7 +5,8 @@ import Team from "../models/Team.js";
 import Student from "../models/Student.js";
 import Hackathon from "../models/Hackathon.js";
 import { requireAuth } from "../middleware/auth.js";
-import { collectTakenStudentIds, findMissingSkills, membersForMatching } from "../services/matchingService.js";
+import { findMissingSkills, membersForMatching } from "../services/matchingService.js";
+import { findStudentTeamForSlot } from "../services/teamSlots.js";
 import { normalizeSkills, skillComparisonKey } from "../utils/skills.js";
 import { joinTeam } from "../services/teamMembership.js";
 import { logRouteError } from "../utils/routeErrors.js";
@@ -22,8 +23,7 @@ const teamName = (team) => team?.name || team?.projectName || "Hackathon team";
 const safeInvitation = (invite, student) => ({ id: String(invite._id), status: invite.status, createdAt: asDate(invite.createdAt), expiresAt: asDate(invite.expiresAt), respondedAt: asDate(invite.respondedAt), student: student ? { id: String(student._id), fullName: student.fullName, year: student.year ?? null, branch: student.branch || "" } : null });
 
 async function currentEligibility(team, studentId) {
-  const teams = await Team.find({ eventId: team.eventId }).select("leaderId members").lean();
-  return !collectTakenStudentIds(teams).includes(String(studentId));
+  return !(await findStudentTeamForSlot(studentId, team, Team));
 }
 
 router.post("/teams/:id/invitations", requireAuth, inviteLimiter, async (request, response) => {
@@ -88,7 +88,7 @@ router.get("/invitations/received", requireAuth, readLimiter, async (request, re
     const invitedByIds = [...new Set(invitations.map((invite) => String(invite.invitedById)))];
     const [teams, events, leaders] = await Promise.all([
       Team.find({ _id: { $in: teamIds } }).lean(),
-      Hackathon.find({ _id: { $in: eventIds } }).select("name").lean(),
+      Hackathon.find({ _id: { $in: eventIds } }).select("name problemStatements").lean(),
       Student.find({ _id: { $in: invitedByIds } }).select("fullName").lean(),
     ]);
     const teamMemberIds = [...new Set(teams.flatMap(memberIds).map(String))];
@@ -102,11 +102,12 @@ router.get("/invitations/received", requireAuth, readLimiter, async (request, re
       const event = eventsById.get(String(invite.eventId));
       const leader = leadersById.get(String(invite.invitedById));
       const missingSkills = team ? findMissingSkills(team, membersByTeam.get(String(team._id)) || []) : [];
+      const problem = (event?.problemStatements || []).find((item) => sameId(item._id, team?.problemStatementId));
       const ownSkills = new Set(normalizeSkills(request.user.skills).map(skillComparisonKey));
       return {
         id: String(invite._id), status: invite.status, message: invite.message || "", createdAt: asDate(invite.createdAt), expiresAt: asDate(invite.expiresAt), respondedAt: asDate(invite.respondedAt),
-        team: team ? { id: String(team._id), name: teamName(team), projectDescription: String(team.projectDescription || "").slice(0, 180), requiredSkills: normalizeSkills(team.requiredSkills), memberCount: memberIds(team).length, maxSize: team.maxSize } : null,
-        eventName: event?.name || "Hackathon", leaderName: leader?.fullName || "Team leader", matchedSkills: missingSkills.filter((skill) => ownSkills.has(skillComparisonKey(skill))),
+        team: team ? { id: String(team._id), name: teamName(team), projectDescription: String(team.projectDescription || "").slice(0, 180), requiredSkills: normalizeSkills(team.requiredSkills), memberCount: memberIds(team).length, maxSize: team.maxSize, problemStatement: problem ? { id: String(problem._id), title: problem.title } : null } : null,
+        eventName: event?.name || "Hackathon", leaderId: String(invite.invitedById), leaderName: leader?.fullName || "Team leader", matchedSkills: missingSkills.filter((skill) => ownSkills.has(skillComparisonKey(skill))),
       };
     });
     items.sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending") || new Date(b.createdAt) - new Date(a.createdAt));
@@ -141,7 +142,7 @@ async function respondToInvitation(request, response, action) {
 
     const team = await Team.findById(invitation.teamId).lean();
     if (!team || team.status !== "recruiting" || memberIds(team).length >= Number(team.maxSize || 4)) return response.status(400).json({ message: "This team is full or closed." });
-    if (!(await currentEligibility(team, invitation.invitedStudentId))) return response.status(400).json({ message: "You are already in another team for this event." });
+    if (!(await currentEligibility(team, invitation.invitedStudentId))) return response.status(400).json({ message: "You are already in another team for this hackathon." });
     const student = await Student.findById(invitation.invitedStudentId).select("_id availability role").lean();
     if (!student || student.availability !== "available" || student.role === "admin") return response.status(400).json({ message: "This student account is no longer eligible to join." });
     let accepted;
@@ -153,7 +154,7 @@ async function respondToInvitation(request, response, action) {
       },
     });
     return response.json({ invitation: { id: String(accepted._id), status: "accepted", respondedAt: asDate(accepted.respondedAt) }, teamId: String(team._id), teamFull: result.becameFull, ...(result.cleanupWarning ? { cleanupWarning: "Some other pending invitations could not be cancelled." } : {}) });
-  } catch (error) { if (!error?.status && error?.code !== 11000) logRouteError("POST /api/invitations/:id/accept", error); return response.status(error?.status || (error?.code === 11000 ? 400 : 500)).json({ message: error?.status ? error.message : error?.code === 11000 ? "You are already in another team for this event." : "Could not update this invitation." }); }
+  } catch (error) { if (!error?.status && error?.code !== 11000) logRouteError("POST /api/invitations/:id/accept", error); return response.status(error?.status || (error?.code === 11000 ? 400 : 500)).json({ message: error?.status ? error.message : error?.code === 11000 ? "You are already in another team for this hackathon." : "Could not update this invitation." }); }
 }
 
 router.post("/invitations/:id/accept", requireAuth, readLimiter, (request, response) => respondToInvitation(request, response, "accept"));

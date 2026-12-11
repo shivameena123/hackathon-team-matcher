@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "../auth/api";
 import "./hackathons.css";
+import { ProblemStatementsDisclosure } from "./ProblemStatements.jsx";
 
 const date = (value) => value ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(value)) : "Date not available";
 const submittedAt = (value) => value ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "Date not available";
@@ -28,6 +29,7 @@ function PendingCard({ event, onAction }) {
     <dl className="event-meta"><div><dt>Dates</dt><dd>{date(event.startDate)} – {date(event.endDate)}</dd></div>{event.registrationDeadline && <div><dt>Deadline</dt><dd>{date(event.registrationDeadline)}</dd></div>}<div><dt>Location</dt><dd>{event.mode === "online" ? "Online" : event.location}</dd></div><div><dt>Team size</dt><dd>{event.teamSizeMin}–{event.teamSizeMax} people</dd></div><div><dt>Official link</dt><dd>{event.registrationLink || "Not provided"}</dd></div></dl>
     {!!event.themes?.length && <div className="event-chip-group"><span className="event-chip-label">Themes</span><div className="event-chips">{event.themes.map((theme) => <span className="event-chip theme-chip" key={theme}>{theme}</span>)}</div></div>}
     {!!event.requiredSkills?.length && <div className="event-chip-group"><span className="event-chip-label">Required skills</span><div className="event-chips">{event.requiredSkills.map((skill) => <span className="event-chip skill-chip" key={skill}>{skill}</span>)}</div></div>}
+    <ProblemStatementsDisclosure problemStatements={event.problemStatements} />
     {event.source === "email" && <div className="original-email-section"><button className="hackathon-back" type="button" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded}>{expanded ? "Hide original email" : "View original email"}</button>{expanded && <pre>{event.originalEmailText || "No original email was saved."}</pre>}</div>}
     {error && <p className="hackathon-error" role="alert">{error}</p>}
     <div className="review-actions"><button className="hackathon-action approve" type="button" disabled={reviewing} onClick={() => review("approved")}>{reviewing ? "Saving…" : "Approve"}</button><button className="hackathon-action reject" type="button" disabled={reviewing} onClick={() => review("rejected")}>Reject</button></div>
