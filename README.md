@@ -11,7 +11,7 @@
 | **3 — Hackathons and requirements** | Add hackathon listings, project requirements and the initial Requirement Analyzer. | **Implemented.** Students can submit hackathons for admin review; approved events can be browsed and filtered. Teams can record project descriptions and required skills. Keyword-based suggestions work without an AI key; the optional AI path requires configuration. |
 | **4 — Matching and team formation** | Add skill-based matching, skill coverage, candidate preview, invitations and team formation. | **Implemented.** The rule-based matching engine ranks candidates with reasons; teams show skill coverage; leaders can preview candidates and send invitations; students can request to join teams and leaders can respond. Public student profiles and optional event travel/location compatibility are also available. |
 | **5 — Team collaboration** | Add a manual task board, ratings, comments and dashboard integration. | **Implemented.** Team task board, task assignment/status/deadlines, teammate ratings/comments and student/admin dashboards are present. |
-| **6 — Evaluation and release preparation** | Evaluate matching and AI results, test the application, fix issues, deploy and prepare final documentation. | **In progress.** The matching evaluator is complete and the app is deployed to Render. The API health check reports a connected database. Admin sign-in, a clearly labeled demo hackathon, the public listing, and signup/login/profile-save checks were confirmed. Team creation and the remaining live workflows still need verification. |
+| **6 — Evaluation and release preparation** | Evaluate matching and AI results, test the application, fix issues, deploy and prepare final documentation. | **In progress.** The matching evaluator is complete and the app is deployed to Render. Admin sign-in, a clearly labeled demo hackathon, signup/login/profile-save checks, and demo team creation/read-back were confirmed. Remaining live workflows and final evidence still need completion. |
 
 Week reports are snapshots from the time they were written; this table reflects the current implementation. See [Week 1 report](WEEK1_REPORT.md) and [Week 2 report](WEEK2_REPORT.md) for the original phase notes.
 
@@ -117,10 +117,10 @@ before relying on the deployment.
 
 - **Frontend:** [https://hackmatch-web.onrender.com](https://hackmatch-web.onrender.com)
 - **Backend health:** [https://hackmatch-api-l09a.onrender.com/api/health](https://hackmatch-api-l09a.onrender.com/api/health)
-- **Confirmed:** The backend health check reports MongoDB connected. Admin sign-in works. A synthetic event named **HackMatch Demo Hackathon - TEST DATA** is approved and appears on the live Hackathons page and Create Team form. Signup, student login, and profile save/read-back also worked for synthetic test accounts.
-- **Team creation check:** The first attempt was rejected because this event requires a problem statement selection. The correct statement has been identified. Further auth/API retries then hit a temporary HTTP 429 rate limit, so team creation has not yet been confirmed.
-- **Test data:** The hosted database contains the clearly labeled demo event and three synthetic student accounts named **HackMatch Release Test Student** from smoke-test attempts. The rejected, rate-limited signup did not create another account. The test records have been left in place.
-- **Still to verify:** Team creation/read-back, joining or inviting teammates, and other core live workflows. Retry team creation after the auth rate limit resets, selecting **Build a campus collaboration app** on the demo event.
+- **Confirmed:** Admin sign-in works. The synthetic event **HackMatch Demo Hackathon - TEST DATA** is approved and visible on the live Hackathons page and Create Team form. Signup, student login, and profile save/read-back worked for synthetic test accounts.
+- **Team creation:** Created and read back **HackMatch Demo Team - TEST DATA**, linked to the demo event and its required **Build a campus collaboration app** problem statement. It was created from the already signed-in student account and is open for members. [Open the demo team](https://hackmatch-web.onrender.com/teams/6b1bf268b75bca2a086491e9).
+- **Test data:** The hosted database contains the clearly labeled demo event, three synthetic student accounts named **HackMatch Release Test Student**, and the labeled demo team. The test records have been left in place.
+- **Still to verify:** Join request or invitation workflows, task board, and other core live workflows. The demo event and team are synthetic test records, not real event/project information.
 
 ## Checks and demo data
 
@@ -143,7 +143,7 @@ npm run lint
 npm run build
 ```
 
-The latest automated project checks completed with 165 backend tests passing, and frontend lint and build passing. The live checks above are API/browser smoke checks; team creation and later workflows remain unverified.
+The latest automated project checks completed with 165 backend tests passing, and frontend lint and build passing. The live checks above are API/browser smoke checks; join/invitation and later workflows remain unverified.
 
 ## Remaining Week 6 work
 
