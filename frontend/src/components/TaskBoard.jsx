@@ -97,7 +97,7 @@ export default function TaskBoard({ team, user, isLeader }) {
   }
   async function changeStatus(task, status) {
     setBusyId(task.id); setError("");
-    try { await apiRequest(`/api/tasks/${encodeURIComponent(task.id)}/status`, { method: "POST", body: JSON.stringify({ status }) }); await load(); }
+    try { await apiRequest(`/api/tasks/${encodeURIComponent(task.id)}/status`, { method: "POST", body: JSON.stringify({ status }) }); if (status === "done") window.dispatchEvent(new CustomEvent("hackmatch:success-moment", { detail: "task-done" })); await load(); }
     catch (err) { setError(err.message || "Could not update this task."); }
     finally { setBusyId(""); }
   }

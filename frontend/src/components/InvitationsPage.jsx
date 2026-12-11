@@ -40,7 +40,7 @@ export default function InvitationsPage() {
     try {
       await apiRequest(`/api/invitations/${encodeURIComponent(invite.id)}/${action}`, { method: "POST", body: "{}" });
       window.dispatchEvent(new Event("hackmatch:invitations-updated"));
-      if (action === "accept") setSuccessTeam(invite.team);
+      if (action === "accept") { setSuccessTeam(invite.team); window.dispatchEvent(new CustomEvent("hackmatch:success-moment", { detail: "joined" })); }
       await load();
     } catch (err) { setError(err.message || "Could not update this invitation."); }
     finally { setBusyId(""); }

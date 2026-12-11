@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { normalizedSkillKey } from "../auth/profileSkills";
 import { ProblemStatementBadge } from "./ProblemStatements.jsx";
+import PuzzleChip from "../theme/PuzzleChip";
 
 export function JoinRequestAction({ team, loggedIn = true, onRequest, onCancel }) {
   const detailPath = `/teams/${team.teamId || team.id}`;
@@ -60,8 +61,8 @@ export function FindTeamCard({ team, loggedIn = true, onRequest, onCancel, navig
     {team.eventCompatibility && <p className={`candidate-compatibility compatibility-${team.eventCompatibility.status}`}>{team.eventCompatibility.label}{team.eventCompatibility.canShareCosts && <span className="can-share-costs-chip">Can share costs</span>}</p>}
     <ProblemStatementBadge problemStatement={team.problemStatement} />
     <p className="find-team-size">{team.memberCount} of {team.maxSize} members</p>
-    <div className="find-chip-group"><strong>Skills needed</strong><div className="event-chips">{team.missingSkills?.length ? team.missingSkills.map((name) => <span className="event-chip missing-chip" key={normalizedSkillKey(name)}>{name}</span>) : <span className="find-no-skills">No missing skills</span>}</div></div>
-    <div className="find-chip-group"><strong>You match</strong><div className="event-chips">{team.fit?.matchedSkills?.length ? team.fit.matchedSkills.map((name) => <span className="event-chip skill-chip" key={normalizedSkillKey(name)}>{name}</span>) : <span className="find-muted">No matching missing skills yet</span>}</div></div>
+    <div className="find-chip-group"><strong>Skills needed</strong><div className="event-chips">{team.missingSkills?.length ? team.missingSkills.map((name) => <PuzzleChip status="missing" key={normalizedSkillKey(name)}>{name}</PuzzleChip>) : <span className="find-no-skills">No missing skills</span>}</div></div>
+    <div className="find-chip-group"><strong>You match</strong><div className="event-chips">{team.fit?.matchedSkills?.length ? team.fit.matchedSkills.map((name) => <PuzzleChip status="covered" key={normalizedSkillKey(name)}>{name}</PuzzleChip>) : <span className="find-muted">No matching missing skills yet</span>}</div></div>
     <div className="find-team-card-actions"><JoinRequestAction team={team} loggedIn={loggedIn} onRequest={onRequest} onCancel={onCancel} />{navigate ? <button type="button" className="hackathon-action secondary find-request-button" onClick={() => navigate(detailPath)}>View team</button> : <Link className="hackathon-action secondary find-request-button" to={detailPath}>View team</Link>}</div>
   </article>;
 }

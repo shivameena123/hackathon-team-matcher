@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import PuzzleChip from "../theme/PuzzleChip";
 
 function HeroSection() {
   return (
@@ -17,8 +18,8 @@ function HeroSection() {
           <div className="col-lg-6">
             <div className="team-visual" role="img" aria-label="Sample team skill coverage and recommended teammate preview">
               <div className="coverage-preview-heading"><strong>Team skill coverage</strong><span>Sample preview</span></div>
-              <div className="coverage-preview-block"><strong>In your team</strong><div className="preview-tags"><span>React</span><span>UI design</span></div></div>
-              <div className="coverage-preview-block missing-skills"><strong>Still needed</strong><div className="preview-tags"><span>Node.js</span><span>MongoDB</span></div></div>
+              <div className="coverage-preview-block"><strong>In your team</strong><div className="preview-tags"><PuzzleChip status="covered">React</PuzzleChip><PuzzleChip status="covered">UI design</PuzzleChip></div></div>
+              <div className="coverage-preview-block missing-skills"><strong>Still needed</strong><div className="preview-tags"><PuzzleChip status="missing">Node.js</PuzzleChip><PuzzleChip status="missing">MongoDB</PuzzleChip></div></div>
               <div className="candidate-preview-card">
                 <span className="candidate-avatar" aria-hidden="true">♙</span>
                 <span className="candidate-details"><small>Recommended candidate</small><strong>Sachin</strong><small>Contributes Node.js and MongoDB</small></span>

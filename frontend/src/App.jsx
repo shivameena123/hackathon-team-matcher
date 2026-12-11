@@ -20,6 +20,10 @@ import { AuthProvider } from "./auth/AuthContext";
 import { useAuth } from "./auth/useAuth";
 import { useCallback } from "react";
 import { BrowserRouter, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { EffectsProvider } from "./effects/EffectsProvider";
+import PageTransition from "./effects/PageTransition";
+import CustomCursor from "./effects/CustomCursor";
+import ClickBurst from "./effects/ClickBurst";
 
 function ProtectedRoute({ children, admin = false }) {
   const { user, loading } = useAuth();
@@ -100,6 +104,10 @@ function safeInternalPath(candidate) {
   } catch { return ""; }
 }
 
-function App() { return <BrowserRouter><AuthProvider><AppContent /></AuthProvider></BrowserRouter>; }
+function AppEffects() {
+  return <><PageTransition><AppContent /></PageTransition><CustomCursor /><ClickBurst /></>;
+}
+
+function App() { return <BrowserRouter><AuthProvider><EffectsProvider><AppEffects /></EffectsProvider></AuthProvider></BrowserRouter>; }
 
 export default App;

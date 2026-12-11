@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { apiRequest } from "../auth/api";
+import { EffectsSwitch, ThemeSwitch } from "../effects/EffectsProvider";
 import "./Navbar.css";
 
 const publicLinks = [
@@ -192,6 +193,7 @@ function Navbar({ user, logout }) {
           <div className="profile-menu" id="profile-menu" role="menu" aria-label="Profile menu" ref={profileMenuRef} hidden={!profileOpen}>
             <div className="profile-menu-header"><strong>{user.fullName}</strong><span>{user.role === "admin" ? "Admin" : "Student"}</span></div>
             <div className="profile-menu-items">{renderAccountLinks(false)}</div>
+            <div className="profile-preferences"><ThemeSwitch compact /><EffectsSwitch compact /></div>
             <div className="profile-menu-divider" />
             <button className="profile-menu-item profile-logout" type="button" role="menuitem" tabIndex={-1} onClick={() => { setProfileOpenKey(null); requestAnimationFrame(() => profileButtonRef.current?.focus()); logout(); }}>Log out</button>
           </div>

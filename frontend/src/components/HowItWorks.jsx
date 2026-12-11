@@ -1,3 +1,5 @@
+import LinkLine from "../theme/LinkLine";
+
 function HowItWorks() {
   const steps = [
     { id: 1, title: "Create your profile", description: "Add your skills, interests, availability and previous projects." },
@@ -12,7 +14,8 @@ function HowItWorks() {
         <h2 id="how-it-works-title" className="section-title">How it works</h2>
         <p className="section-lede">From a blank profile to a working team in four steps.</p>
       </div>
-      <div className="row g-3">
+      <div className="row g-3 how-steps-row">
+        <LinkLine />
         {steps.map((step) => (
           <div className="col-sm-6 col-lg-3" key={step.id}>
             <article className={`card h-100 feature-card process-card process-card-${step.id}`} id={`step-${step.id}`}>
