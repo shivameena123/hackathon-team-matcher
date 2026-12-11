@@ -19,13 +19,13 @@ services:
         sync: false
       - key: CLIENT_URL
         fromService:
-          type: static
+          type: web
           name: hackmatch-web
           envVarKey: RENDER_EXTERNAL_URL
 
-  - type: static
+  - type: web
     name: hackmatch-web
-    plan: free
+    runtime: static
     rootDir: frontend
     buildCommand: npm ci && npm run build
     staticPublishPath: dist
