@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { EffectsContext, useEffects } from "./EffectsContext";
 import { useReveal } from "./useReveal";
@@ -16,7 +16,8 @@ function writeSetting(key, value) {
 
 export function EffectsProvider({ children }) {
   const location = useLocation();
-  const [enabled, setEnabled] = useState(() => readSetting(EFFECTS_KEY, "on") !== "off");
+  const [enabled, setEnabledState] = useState(() => readSetting(EFFECTS_KEY, "on") !== "off");
+  const [hasExplicitEffectsChoice, setHasExplicitEffectsChoice] = useState(() => readSetting(EFFECTS_KEY, null) !== null);
   const [theme, setTheme] = useState(() => {
     const saved = readSetting(THEME_KEY, "auto");
     return ["auto", "light", "dark"].includes(saved) ? saved : "auto";
@@ -26,7 +27,13 @@ export function EffectsProvider({ children }) {
     (typeof navigator.hardwareConcurrency === "number" && navigator.hardwareConcurrency <= 2)
     || navigator.connection?.saveData === true
   );
-  const effectsOn = enabled && !lowPower && !reducedMotion;
+  const effectsOn = enabled && (hasExplicitEffectsChoice || (!lowPower && !reducedMotion));
+
+  const setEnabled = useCallback((value) => {
+    setEnabledState(value);
+    setHasExplicitEffectsChoice(true);
+    writeSetting(EFFECTS_KEY, value ? "on" : "off");
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -50,18 +57,14 @@ export function EffectsProvider({ children }) {
     writeSetting(THEME_KEY, theme);
   }, [theme]);
 
-  useEffect(() => {
-    writeSetting(EFFECTS_KEY, enabled ? "on" : "off");
-  }, [enabled]);
-
   useReveal(effectsOn, location.key);
 
-  const value = useMemo(() => ({ effectsOn, enabled, setEnabled, theme, setTheme, lowPower, reducedMotion }), [effectsOn, enabled, theme, lowPower, reducedMotion]);
+  const value = useMemo(() => ({ effectsOn, enabled, setEnabled, theme, setTheme, lowPower, reducedMotion }), [effectsOn, enabled, setEnabled, theme, setTheme, lowPower, reducedMotion]);
   return <EffectsContext.Provider value={value}>{children}</EffectsContext.Provider>;
 }
 
 export function EffectsSwitch({ compact = false }) {
-  const { enabled, setEnabled, lowPower, reducedMotion } = useEffects();
+  const { effectsOn, setEnabled, lowPower, reducedMotion } = useEffects();
   const helpId = useId();
   const unavailable = lowPower || reducedMotion;
   const limitedReason = reducedMotion ? "Visual effects are limited because reduced motion is enabled." : lowPower ? "Visual effects are limited on this low-power device." : "";
@@ -70,13 +73,13 @@ export function EffectsSwitch({ compact = false }) {
       type="button"
       className={`effects-switch${compact ? " compact" : ""}`}
       role="switch"
-      aria-checked={enabled}
+      aria-checked={effectsOn}
       aria-label="Manga and anime effects"
       aria-describedby={unavailable ? helpId : undefined}
       title={limitedReason || undefined}
-      onClick={() => setEnabled((current) => !current)}
-    ><span>Effects: {enabled ? "On" : "Off"}</span><span className="effects-switch-track" aria-hidden="true"><i /></span></button>
-    {unavailable && <small className="effects-switch-help" id={helpId}>{enabled ? limitedReason : "You can turn visual effects on, but they may be limited by your device settings."}</small>}
+      onClick={() => setEnabled(!effectsOn)}
+    ><span>Effects: {effectsOn ? "On" : "Off"}</span><span className="effects-switch-track" aria-hidden="true"><i /></span></button>
+    {unavailable && <small className="effects-switch-help" id={helpId}>{effectsOn ? limitedReason : "Your device settings limit effects by default. Use this switch to enable them anyway."}</small>}
   </div>;
 }
 
