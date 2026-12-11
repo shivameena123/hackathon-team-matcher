@@ -8,7 +8,7 @@ export function ProblemStatementBadge({ problemStatement }) {
 export function ProblemStatementsDisclosure({ problemStatements = [] }) {
   if (!problemStatements.length) return null;
   return <details className="problem-statements-disclosure">
-    <summary>{problemStatements.length} problem{problemStatements.length === 1 ? "" : "s"}</summary>
+    <summary>{problemStatements.length === 1 ? "Problem" : "Problems"}</summary>
     <div className="problem-statements-list">
       {problemStatements.map((problem) => <article className="problem-statement-item" key={problem.id || problem._id || problem.title}>
         <h3>{problem.title}</h3>

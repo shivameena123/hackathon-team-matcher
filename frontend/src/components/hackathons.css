@@ -24,6 +24,14 @@
 .hackathon-card,.hackathon-form-card { min-width: 0; padding: clamp(17px,2vw,23px); border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); }
 .hackathon-card { display: flex; flex-direction: column; gap: 14px; }
 .event-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.my-hackathons-panel { margin-bottom: 24px; }
+.my-hackathons-panel > p { margin: 12px 0 0; color: var(--text-muted); }
+.my-hackathons-list { display: grid; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+.my-hackathons-list li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.my-hackathons-list li > div { display: grid; gap: 4px; min-width: 0; }
+.my-hackathons-list li strong,.my-hackathons-list li span { overflow-wrap: anywhere; }
+.my-hackathons-list li span { color: var(--text-muted); font-size: 14px; }
+.event-participation-status { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0; padding: 10px 12px; border: 2px solid var(--ink); border-radius: 10px; background: var(--mint-soft); color: var(--mint-ink); }
 .event-card-heading h2 { margin: 2px 0 0; font-family: "Bricolage Grotesque","Instrument Sans",sans-serif; font-size: clamp(19px,2vw,23px); font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
 .event-organizer { margin: 0; color: var(--text-muted); font-size: 12px; font-weight: 700; }
 .mode-tag,.source-tag { display: inline-flex; flex: 0 0 auto; align-items: center; padding: 5px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); font-size: 11px; font-weight: 800; text-transform: capitalize; }
@@ -236,6 +244,8 @@
   .fill-switch button { flex: 1; padding-inline: 8px; }
   .team-detail-grid { grid-template-columns: 1fr; }
   .team-card-actions { align-items: stretch; flex-direction: column; }
+  .my-hackathons-list li,.event-participation-status { align-items: stretch; flex-direction: column; }
+  .my-hackathons-list li .hackathon-action,.event-participation-status .hackathon-action { width: 100%; }
 }
 
 @media (max-width: 640px) {
