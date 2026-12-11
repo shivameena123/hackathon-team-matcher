@@ -166,13 +166,13 @@ router.post("/analyze-requirements", requireAuth, requirementLimiter, async (req
   let problemStatement = null;
   if (body.eventId) {
     try {
-      const event = await Hackathon.findOne({ _id: body.eventId, status: "approved" }).select("name themes requiredSkills problemStatements").lean();
+      const event = await Hackathon.findOne({ _id: body.eventId, status: "approved" }).select("name themes problemStatements").lean();
       if (!event) return response.status(400).json({ message: "Choose an approved hackathon." });
-      context.hackathon = { name: event.name, themes: event.themes || [], requiredSkills: normalizeSkills(event.requiredSkills) };
+      context.hackathon = { name: event.name, themes: event.themes || [] };
       if (body.problemStatementId) {
         problemStatement = (event.problemStatements || []).find((item) => sameId(item._id, body.problemStatementId));
         if (!problemStatement) return response.status(400).json({ message: "Choose a problem statement from this hackathon." });
-        context.problemStatement = { title: problemStatement.title, description: problemStatement.description || "", suggestedSkills: normalizeSkills(problemStatement.suggestedSkills) };
+        context.problemStatement = { title: problemStatement.title, description: problemStatement.description || "" };
       }
     } catch {
       return response.status(400).json({ message: "Could not load that hackathon. Please choose it again." });
@@ -184,28 +184,21 @@ router.post("/analyze-requirements", requireAuth, requirementLimiter, async (req
   if (combinedDescription.trim().length < 20) return response.status(400).json({ message: "Add at least 20 characters across the problem statement and project description." });
   if (problemStatement) context.untrustedProblemStatement = { title: problemStatement.title, description: problemStatement.description || "" };
 
-  const withProblemSkills = (suggestions) => ({
-    ...suggestions,
-    skills: [
-      ...(problemStatement?.suggestedSkills || []).map((name) => ({ name, reason: "Listed by the hackathon for this problem." })),
-      ...(suggestions.skills || []),
-    ],
-  });
   const keywordSuggestions = () => suggestRequirementsFromKeywords(combinedDescription);
 
   const hasAIConfig = isAIEnabled();
   if (hasAIConfig) {
     try {
-      const cleaned = cleanSuggestionResults(withProblemSkills(await analyzeProjectRequirements(combinedDescription, context)), currentSkills);
+      const cleaned = cleanSuggestionResults(await analyzeProjectRequirements(combinedDescription, context), currentSkills);
       if (cleaned.skills.length || cleaned.roles.length) return response.json({ source: "ai", ...cleaned, aiEnabled: true });
     } catch {
       // Keep the description and provider key out of logs and use local suggestions instead.
     }
-    const fallback = cleanSuggestionResults(withProblemSkills(keywordSuggestions()), currentSkills);
+    const fallback = cleanSuggestionResults(keywordSuggestions(), currentSkills);
     return response.json({ source: "keywords", ...fallback, aiEnabled: true, notice: "AI is not available right now. These are keyword-based suggestions." });
   }
 
-  return response.json({ source: "keywords", ...cleanSuggestionResults(withProblemSkills(keywordSuggestions()), currentSkills), aiEnabled: false, notice: "These are keyword-based suggestions, not AI. Please review them before saving." });
+  return response.json({ source: "keywords", ...cleanSuggestionResults(keywordSuggestions(), currentSkills), aiEnabled: false, notice: "These are keyword-based suggestions, not AI. Please review them before saving." });
 });
 
 router.post("/", requireAuth, async (request, response) => {
