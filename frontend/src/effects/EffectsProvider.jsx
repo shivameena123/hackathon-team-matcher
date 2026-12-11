@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { EffectsContext, useEffects } from "./EffectsContext";
 import { useReveal } from "./useReveal";
@@ -61,18 +61,23 @@ export function EffectsProvider({ children }) {
 }
 
 export function EffectsSwitch({ compact = false }) {
-  const { effectsOn, enabled, setEnabled, lowPower, reducedMotion } = useEffects();
+  const { enabled, setEnabled, lowPower, reducedMotion } = useEffects();
+  const helpId = useId();
   const unavailable = lowPower || reducedMotion;
-  return <button
-    type="button"
-    className={`effects-switch${compact ? " compact" : ""}`}
-    role="switch"
-    aria-checked={effectsOn}
-    aria-label="Manga and anime effects"
-    title={lowPower ? "Effects are off on this low-power device" : reducedMotion ? "Effects are off because reduced motion is enabled" : undefined}
-    disabled={unavailable}
-    onClick={() => setEnabled(!enabled)}
-  ><span>Effects: {effectsOn ? "On" : "Off"}</span><span className="effects-switch-track" aria-hidden="true"><i /></span></button>;
+  const limitedReason = reducedMotion ? "Visual effects are limited because reduced motion is enabled." : lowPower ? "Visual effects are limited on this low-power device." : "";
+  return <div className={`effects-switch-wrap${compact ? " compact" : ""}`}>
+    <button
+      type="button"
+      className={`effects-switch${compact ? " compact" : ""}`}
+      role="switch"
+      aria-checked={enabled}
+      aria-label="Manga and anime effects"
+      aria-describedby={unavailable ? helpId : undefined}
+      title={limitedReason || undefined}
+      onClick={() => setEnabled((current) => !current)}
+    ><span>Effects: {enabled ? "On" : "Off"}</span><span className="effects-switch-track" aria-hidden="true"><i /></span></button>
+    {unavailable && <small className="effects-switch-help" id={helpId}>{enabled ? limitedReason : "You can turn visual effects on, but they may be limited by your device settings."}</small>}
+  </div>;
 }
 
 export function ThemeSwitch({ compact = false }) {
