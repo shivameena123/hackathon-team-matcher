@@ -11,7 +11,7 @@
 | **3 — Hackathons and requirements** | Add hackathon listings, project requirements and the initial Requirement Analyzer. | **Implemented.** Students can submit hackathons for admin review; approved events can be browsed and filtered. Teams can record project descriptions and required skills. Keyword-based suggestions work without an AI key; the optional AI path requires configuration. |
 | **4 — Matching and team formation** | Add skill-based matching, skill coverage, candidate preview, invitations and team formation. | **Implemented.** The rule-based matching engine ranks candidates with reasons; teams show skill coverage; leaders can preview candidates and send invitations; students can request to join teams and leaders can respond. Public student profiles and optional event travel/location compatibility are also available. |
 | **5 — Team collaboration** | Add a manual task board, ratings, comments and dashboard integration. | **Implemented.** Team task board, task assignment/status/deadlines, teammate ratings/comments and student/admin dashboards are present. |
-| **6 — Evaluation and release preparation** | Evaluate matching and AI results, test the application, fix issues, deploy and prepare final documentation. | **In progress.** The matching evaluator and this progress overview are available. Final release-wide testing, deployment and remaining project documentation still need to be completed. |
+| **6 — Evaluation and release preparation** | Evaluate matching and AI results, test the application, fix issues, deploy and prepare final documentation. | **In progress.** The matching evaluator is complete and the app is deployed to Render. The API health check reports a connected database and the frontend route loads. Full live workflow testing and final evidence are still pending. |
 
 Week reports are snapshots from the time they were written; this table reflects the current implementation. See [Week 1 report](WEEK1_REPORT.md) and [Week 2 report](WEEK2_REPORT.md) for the original phase notes.
 
@@ -113,6 +113,14 @@ Render's free services are intended for testing and hobby projects, with usage l
 possible idle spin-down. Review [Render's current free-plan limits](https://render.com/docs/free)
 before relying on the deployment.
 
+### Current live deployment
+
+- **Frontend:** [https://hackmatch-web.onrender.com](https://hackmatch-web.onrender.com)
+- **Backend health:** [https://hackmatch-api-l09a.onrender.com/api/health](https://hackmatch-api-l09a.onrender.com/api/health)
+- **Confirmed:** The backend health check reports MongoDB connected, and the `/teams/new` frontend route loads.
+- **Production setup:** The first admin account has been created. Add an approved hackathon before testing team creation and matching on production.
+- **Still to verify:** Sign-up/login, profile saving, hackathon publishing, team creation and core team workflows on the live site.
+
 ## Checks and demo data
 
 From `backend/`:
@@ -134,12 +142,11 @@ npm run lint
 npm run build
 ```
 
-Run `npm test` and the frontend checks before a release. The final release-wide test pass and live deployment verification are tracked in the Week 6 checklist below.
+The latest automated project checks completed with 165 backend tests passing, and frontend lint and build passing. Full live workflow verification is still tracked below.
 
 ## Remaining Week 6 work
 
-1. Run and record a final test pass across the complete app, including manual checks with student and admin accounts.
-2. Resolve any remaining issues found during that pass.
-3. Connect the GitHub repository to Render, create the Atlas database and configure production environment variables.
-4. Verify the deployed app, health endpoint, authentication, core workflows and access rules.
-5. Finish the submission documentation, including live deployment details, final test evidence, evaluation limits and screenshots or a demo walkthrough.
+1. Add an approved hackathon to the production database.
+2. Test sign-up/login, profile saving, hackathon publishing, team creation and key team workflows on the live site.
+3. Resolve any issues found during those checks.
+4. Finish the submission evidence with live test results and screenshots or a demo walkthrough.
