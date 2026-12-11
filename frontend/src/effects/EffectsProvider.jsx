@@ -75,11 +75,11 @@ export function EffectsSwitch({ compact = false }) {
       role="switch"
       aria-checked={effectsOn}
       aria-label="Manga and anime effects"
-      aria-describedby={unavailable ? helpId : undefined}
-      title={limitedReason || undefined}
+      aria-describedby={unavailable && !effectsOn ? helpId : undefined}
+      title={unavailable && !effectsOn ? limitedReason : undefined}
       onClick={() => setEnabled(!effectsOn)}
     ><span>Effects: {effectsOn ? "On" : "Off"}</span><span className="effects-switch-track" aria-hidden="true"><i /></span></button>
-    {unavailable && <small className="effects-switch-help" id={helpId}>{effectsOn ? limitedReason : "Your device settings limit effects by default. Use this switch to enable them anyway."}</small>}
+    {unavailable && !effectsOn && <small className="effects-switch-help" id={helpId}>Your device settings limit effects by default. Use this switch to enable them anyway.</small>}
   </div>;
 }
 
